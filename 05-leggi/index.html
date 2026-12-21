@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le leggi sulla sicurezza stradale in Italia – Radar QN</title>
+<meta name="claude:search" content="Timeline interattiva delle principali leggi sulla sicurezza stradale in Italia dal 1901 al 2024: Codice della strada, casco, cinture, alcol, patente a punti, omicidio stradale. Si può filtrare per tema.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+<script src="../assets/dati.js"></script>
+<style>
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+  .chip {
+    font: 500 12.5px/1 var(--sans); color: var(--ink-2); background: transparent;
+    border: 1px solid var(--rule); border-radius: 999px; padding: 7px 11px; cursor: pointer;
+  }
+  .chip:hover { color: var(--ink); border-color: var(--grey-3); }
+  .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .chips--small .chip { font-size: 12px; padding: 6px 9px; }
+  .chip:focus-visible, .r-select:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .chips-label { font-size: 12px; color: var(--ink-2); margin: 0 0 6px; }
+  .r-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); margin: 10px 0 0; }
+  .r-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .r-legend .n { color: var(--grey-3); }
+  .sw--hatch2 { width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--grey-3);
+    background: repeating-linear-gradient(135deg, var(--grey-3) 0 1.5px, var(--bg) 1.5px 4px); }
+  .prov { stroke: var(--bg); stroke-width: .6; stroke-linejoin: round; cursor: pointer; }
+  .prov.is-sel { stroke: var(--ink); stroke-width: 1.8; }
+  .r-select {
+    font: 500 14px var(--sans); color: var(--ink); background: var(--bg);
+    border: 1px solid var(--grey-3); border-radius: 2px; padding: 8px 10px; width: 100%; max-width: 320px;
+  }
+  .card { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .card__name { font: 700 24px/1.1 var(--serif); color: var(--title); margin: 16px 0 0; }
+  .card__reg { font-size: 13px; color: var(--ink-2); margin: 3px 0 0; }
+  .card__empty { font-size: 14px; color: var(--ink-2); margin: 10px 0 0; }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0 4px; }
+  .stat__n { font-size: 28px; font-weight: 700; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .stat__l { font-size: 12px; color: var(--ink-2); line-height: 1.35; margin-top: 4px; }
+  .yrs { margin: 14px 0 0; display: grid; gap: 5px; }
+  .yr { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .yr__y { color: var(--ink-2); }
+  .yr__bar { display: flex; align-items: center; gap: 8px; }
+  .yr__fill { height: 14px; border-radius: 0 2px 2px 0; background: var(--grey-4); min-width: 2px; transition: width .5s cubic-bezier(.2,.7,.2,1); }
+  .yr--now .yr__fill { background: var(--blue); }
+  .yr b { font-weight: 600; }
+  .yrs__cap { font-size: 12px; color: var(--ink-2); margin: 14px 0 0; }
+  .card__txt { font-size: 14px; line-height: 1.45; margin: 12px 0 0; }
+  .card__txt .em { font-weight: 600; }
+  .up { color: var(--red); } .down { color: var(--blue); }
+  .r-chart figcaption.r-chart__sub { margin-bottom: 8px; }
+  .r-defs { margin: 36px 0 0; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .r-defs h2 { font: 600 14px/1.3 var(--sans); margin: 0 0 8px; }
+  .r-defs dl { margin: 0; display: grid; gap: 8px; }
+  .r-defs dt { font-size: 13px; font-weight: 600; }
+  .r-defs dd { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+  .tlk { cursor: pointer; user-select: none; }
+  .tlk.off { opacity: .35; }
+  .tl { list-style: none; margin: 14px 0 6px; padding: 0; }
+  .tl__i { display: grid; grid-template-columns: 78px 18px 1fr; column-gap: 12px; padding: 0 0 20px; transition: opacity .2s; }
+  .tl__i.dim { opacity: .22; }
+  .tl__y { text-align: right; font: 700 14px/1.35 var(--sans); color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; padding-top: 1px; }
+  .tl__sp { position: relative; }
+  .tl__ln { position: absolute; left: 50%; top: 8px; bottom: -20px; width: 2px; margin-left: -1px; background: var(--rule); }
+  .tl__i:last-child .tl__ln { display: none; }
+  .tl__dot { position: absolute; left: 50%; top: 3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; }
+  .tl__t { margin: 0 0 3px; font: 700 15px/1.3 var(--sans); color: var(--ink); }
+  .tl__d { margin: 0 0 4px; font: 400 14px/1.45 var(--sans); color: var(--ink); }
+  .tl__r { margin: 0; font: 400 12.5px/1.4 var(--sans); color: var(--ink-2); }
+  .tl__tag { margin: 6px 0 0; font: 600 11.5px/1 var(--sans); color: var(--blue); }
+  .tl__i.in-data .tl__t { color: var(--ink); }
+  @media (max-width: 520px) {
+    .tl__i { grid-template-columns: 72px 14px 1fr; column-gap: 8px; }
+    .tl__y { font-size: 12.5px; }
+  }
+  [hidden] { display: none !important; }
+  @media (max-width: 519px) {
+    .stat__n { font-size: 24px; }
+    .card__name { font-size: 21px; }
+  }
+</style>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title">Le leggi sulla sicurezza stradale in Italia</h1>
+    <p class="r-sub">Dal regio decreto del 1901 alla riforma del Codice della strada del 2024: le tappe che hanno cambiato le regole</p>
+  </header>
+
+  <figure class="r-chart" id="c-tl">
+    <p class="r-chart__sub">Le principali tappe normative nazionali sulla sicurezza stradale, con il riferimento di legge di ciascuna</p>
+    <div class="r-key" id="tl-key"></div>
+    <ol class="tl" id="tl-list"></ol>
+  </figure>
+
+  <footer class="r-foot">
+    <span>Fonte: normativa nazionale, con il riferimento di legge indicato per ogni tappa</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar;
+  Dati.leggi().then(function (D) {
+    var CAT = {}; D.cats.forEach(function (c) { CAT[c.id] = c; });
+    var inData = D.tl.filter(function (e) { return e.s >= 2016 && e.s <= 2025; }).length;
+    var sel = null;
+    var key = d3.select("#tl-key");
+    var items = key.selectAll("span").data(D.cats).enter().append("span").attr("role", "button").attr("tabindex", 0).attr("class", "tlk").attr("aria-pressed", "false")
+      .html(function (c) { return '<i class="sw" style="background:' + c.c + '"></i>' + c.n; });
+    var ol = d3.select("#tl-list");
+    var li = ol.selectAll("li").data(D.tl).enter().append("li").attr("class", function (e) { return "tl__i" + (e.s >= 2016 && e.s <= 2025 ? " in-data" : ""); });
+    li.append("div").attr("class", "tl__y").text(function (e) { return e.y; });
+    var sp = li.append("div").attr("class", "tl__sp");
+    sp.append("i").attr("class", "tl__ln");
+    sp.append("i").attr("class", "tl__dot").style("background", function (e) { return CAT[e.c].c; });
+    var bd = li.append("div").attr("class", "tl__b");
+    bd.append("h3").attr("class", "tl__t").text(function (e) { return e.t; });
+    bd.append("p").attr("class", "tl__d").text(function (e) { return e.d; });
+    bd.append("p").attr("class", "tl__r").text(function (e) { return CAT[e.c].n + " · " + e.r; });
+    bd.filter(function (e) { return e.s >= 2016 && e.s <= 2025; }).append("p").attr("class", "tl__tag").text("Negli anni dei dati sui morti");
+    function apply() {
+      li.classed("dim", function (e) { return sel && e.c !== sel; });
+      items.attr("aria-pressed", function (c) { return sel === c.id ? "true" : "false"; }).classed("off", function (c) { return sel && sel !== c.id; });
+    }
+    function toggle(ev, c) { sel = sel === c.id ? null : c.id; apply(); }
+    items.on("click", toggle).on("keydown", function (ev, c) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(ev, c); } });
+    apply();
+  }).catch(function (e) { console.error(e); });
+})();
+</script>
+</body>
+</html>

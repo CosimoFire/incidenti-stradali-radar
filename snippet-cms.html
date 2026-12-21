@@ -1,0 +1,22 @@
+<!-- Lo script va inserito una sola volta per pagina: adatta l’altezza degli iframe al contenuto e ne imposta il tema. -->
+<script>
+(function(){if(window.__radarQNv2)return;window.__radarQNv2=1;var O="https://cosimofire.github.io";var MQ=window.matchMedia("(prefers-color-scheme:dark)");function frames(){return Array.prototype.filter.call(document.getElementsByTagName("iframe"),function(f){return(f.getAttribute("src")||"").indexOf(O+"/")===0;});}function theme(){var t=document.documentElement.getAttribute("data-theme");return t==="dark"||t==="light"?t:(MQ.matches?"dark":"light");}function bgOf(el){for(;el&&el.nodeType===1;el=el.parentElement){var c=getComputedStyle(el).backgroundColor;if(c&&c !=="transparent"&&!/rgba\([^)]*,\s*0\)$/.test(c))return c;}return null;}function send(f){try{f.contentWindow.postMessage({sentinel:"radar-qn",type:"theme",theme:theme(),bg:bgOf(f.parentElement)},O);}catch(e){}}function sendAll(){frames().forEach(send);}window.addEventListener("message",function(e){if(e.origin !==O)return;var d=e.data;if(!d||d.sentinel !=="radar-qn"||d.type !=="height")return;frames().forEach(function(f){if(f.contentWindow !==e.source)return;var h=Math.ceil(+d.height);if(h > 0&&20000 > h)f.style.height=h+"px";send(f);});});new MutationObserver(function(){sendAll();setTimeout(sendAll,400);}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});if(MQ.addEventListener)MQ.addEventListener("change",sendAll);})();
+</script>
+
+<!-- 01-morti-italia: Morti sulle strade in Italia e obiettivo europeo -->
+<iframe src="https://cosimofire.github.io/incidenti-stradali-radar/01-morti-italia/" width="100%" height="737" frameborder="0" scrolling="no" title="Morti sulle strade in Italia e obiettivo europeo"></iframe>
+
+<!-- 02-morti-europa: Morti sulle strade nell’Unione europea -->
+<iframe src="https://cosimofire.github.io/incidenti-stradali-radar/02-morti-europa/" width="100%" height="1658" frameborder="0" scrolling="no" title="Morti sulle strade nell’Unione europea"></iframe>
+
+<!-- 03-province: Morti sulle strade, provincia per provincia -->
+<iframe src="https://cosimofire.github.io/incidenti-stradali-radar/03-province/" width="100%" height="1576" frameborder="0" scrolling="no" title="Morti sulle strade, provincia per provincia"></iframe>
+
+<!-- 04-regioni: Le regioni italiane e l’obiettivo europeo -->
+<iframe src="https://cosimofire.github.io/incidenti-stradali-radar/04-regioni/" width="100%" height="993" frameborder="0" scrolling="no" title="Le regioni italiane e l’obiettivo europeo"></iframe>
+
+<!-- 05-leggi: Le leggi sulla sicurezza stradale in Italia -->
+<iframe src="https://cosimofire.github.io/incidenti-stradali-radar/05-leggi/" width="100%" height="1998" frameborder="0" scrolling="no" title="Le leggi sulla sicurezza stradale in Italia"></iframe>
+
+<!-- 06-province-2019-2025: Province: i morti sulle strade nel 2025 e nel 2019 -->
+<iframe src="https://cosimofire.github.io/incidenti-stradali-radar/06-province-2019-2025/" width="100%" height="1149" frameborder="0" scrolling="no" title="Province: i morti sulle strade nel 2025 e nel 2019"></iframe>

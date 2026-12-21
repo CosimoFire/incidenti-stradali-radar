@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morti sulle strade nelle province: 2025 contro 2019 – Radar QN</title>
+<meta name="claude:search" content="Mappa interattiva delle 107 province italiane: variazione dei morti in incidenti stradali tra il 2019 e il 2025, con ricerca della provincia, distanza dal dimezzamento entro il 2030 richiesto dall Unione europea e province con gli aumenti più forti. Dati Istat.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+<script src="../assets/dati.js"></script>
+<style>
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+  .chip {
+    font: 500 12.5px/1 var(--sans); color: var(--ink-2); background: transparent;
+    border: 1px solid var(--rule); border-radius: 999px; padding: 7px 11px; cursor: pointer;
+  }
+  .chip:hover { color: var(--ink); border-color: var(--grey-3); }
+  .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .chips--small .chip { font-size: 12px; padding: 6px 9px; }
+  .chip:focus-visible, .r-select:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .chips-label { font-size: 12px; color: var(--ink-2); margin: 0 0 6px; }
+  .r-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); margin: 10px 0 0; }
+  .r-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .r-legend .n { color: var(--grey-3); }
+  .sw--hatch2 { width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--grey-3);
+    background: repeating-linear-gradient(135deg, var(--grey-3) 0 1.5px, var(--bg) 1.5px 4px); }
+  .prov { stroke: var(--bg); stroke-width: .6; stroke-linejoin: round; cursor: pointer; }
+  .prov.is-sel { stroke: var(--ink); stroke-width: 1.8; }
+  .r-select {
+    font: 500 14px var(--sans); color: var(--ink); background: var(--bg);
+    border: 1px solid var(--grey-3); border-radius: 2px; padding: 8px 10px; width: 100%; max-width: 320px;
+  }
+  .card { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .card__name { font: 700 24px/1.1 var(--serif); color: var(--title); margin: 16px 0 0; }
+  .card__reg { font-size: 13px; color: var(--ink-2); margin: 3px 0 0; }
+  .card__empty { font-size: 14px; color: var(--ink-2); margin: 10px 0 0; }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0 4px; }
+  .stat__n { font-size: 28px; font-weight: 700; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .stat__l { font-size: 12px; color: var(--ink-2); line-height: 1.35; margin-top: 4px; }
+  .yrs { margin: 14px 0 0; display: grid; gap: 5px; }
+  .yr { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .yr__y { color: var(--ink-2); }
+  .yr__bar { display: flex; align-items: center; gap: 8px; }
+  .yr__fill { height: 14px; border-radius: 0 2px 2px 0; background: var(--grey-4); min-width: 2px; transition: width .5s cubic-bezier(.2,.7,.2,1); }
+  .yr--now .yr__fill { background: var(--blue); }
+  .yr b { font-weight: 600; }
+  .yrs__cap { font-size: 12px; color: var(--ink-2); margin: 14px 0 0; }
+  .card__txt { font-size: 14px; line-height: 1.45; margin: 12px 0 0; }
+  .card__txt .em { font-weight: 600; }
+  .up { color: var(--red); } .down { color: var(--blue); }
+  .r-chart figcaption.r-chart__sub { margin-bottom: 8px; }
+  .r-defs { margin: 36px 0 0; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .r-defs h2 { font: 600 14px/1.3 var(--sans); margin: 0 0 8px; }
+  .r-defs dl { margin: 0; display: grid; gap: 8px; }
+  .r-defs dt { font-size: 13px; font-weight: 600; }
+  .r-defs dd { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+  .big { display: flex; gap: 14px; align-items: last baseline; margin: 12px 0 8px; }
+  .big b { font: 700 44px/1 var(--serif); color: var(--title); }
+  .big span { font: 400 13.5px/1.4 var(--sans); color: var(--ink-2); }
+  .srch { display: flex; align-items: center; gap: 12px; margin: 14px 0 18px; flex-wrap: wrap; }
+  .srch label { font: 600 13px var(--sans); color: var(--ink); }
+  .srch input { width: 240px; max-width: 100%; font: 400 14px var(--sans); color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 999px; padding: 9px 15px; }
+  .pvg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 22px; align-items: start; }
+  .pn { border-top: 1px solid var(--ink); padding-top: 8px; min-width: 0; }
+  .pn h3 { margin: 0; font: 700 21px/1.2 var(--serif); color: var(--title); }
+  .pn .rg { color: var(--ink-2); font-size: 12.5px; margin: 2px 0 8px; }
+  .pn .ln { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--rule); font-size: 13.5px; }
+  .pn .ln b { font-weight: 700; }
+  .pn svg { display: block; margin: 12px auto 4px; }
+  .pn .gt { font-size: 13.5px; line-height: 1.45; margin: 6px 0 12px; }
+  .pn .gh { margin: 12px 0 6px; font-size: 12.5px; color: var(--ink-2); }
+  .ch { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cl { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin: 14px 0 4px; }
+  .cl i { display: block; height: 10px; }
+  .cl span { display: block; margin-top: 4px; font-size: 11.5px; line-height: 1.25; color: var(--ink-2); }
+  @media (max-width: 620px) { .pvg { grid-template-columns: 1fr; } .big b { font-size: 38px; } .cl span { font-size: 10.5px; } }
+  [hidden] { display: none !important; }
+  @media (max-width: 519px) {
+    .stat__n { font-size: 24px; }
+    .card__name { font-size: 21px; }
+  }
+</style>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title">Province: i morti sulle strade nel 2025 e nel 2019</h1>
+    <p class="r-sub">Morti per provincia, 2019 e 2025</p>
+  </header>
+
+  <figure class="r-chart" id="c-pv">
+    <div class="big"><b id="pv-n"></b><span id="pv-t"></span></div>
+    <div class="srch"><label for="pv-q">Cerca la tua provincia</label><input id="pv-q" type="text" list="pv-list" placeholder="Scrivi il nome" autocomplete="off"><datalist id="pv-list"></datalist></div>
+    <div class="pvg">
+      <div id="pv-map"></div>
+      <div class="pn" id="pv-panel"></div>
+    </div>
+    <div class="cl" id="pv-leg"></div>
+    <p class="r-note">Il dimezzamento è calcolato rispetto ai morti del 2019, come l’obiettivo europeo per il 2030. Nelle province più piccole bastano pochi casi per cambiare molto la variazione: Prato, per esempio, è passata da 12 a 2 morti. Morti entro 30 giorni dall’incidente, attribuiti alla provincia in cui è avvenuto l’incidente.</p>
+  </figure>
+
+  <footer class="r-foot">
+    <span>Fonte: Istat, Incidenti stradali con lesioni a persone (41_270), morti entro 30 giorni per provincia, 2019, 2024 e 2025; obiettivo Road Safety Policy Framework 2021-2030</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar, fmt = R.fmt;
+  var MINUS = "−", LOW = 20;
+  function sgn(v, dec) {
+    if (v == null || isNaN(v)) return "–";
+    var s = v > 0.049 ? "+" : (v < -0.049 ? MINUS : "");
+    return s + fmt(Math.abs(v), dec == null ? 0 : dec) + "%";
+  }
+  function nn(v) { return v != null && !isNaN(v); }
+  var AREAS = ["Nord", "Centro", "Sud", "Isole"];
+  var AREA_COL = { "Nord": "var(--blue)", "Centro": "var(--grey)", "Sud": "var(--red-4)", "Isole": "var(--red)" };
+
+  Dati.province2019().then(function (D) {
+    var P = D.prov, GEO = D.geo, byC = {}, N = P.length;
+    P.forEach(function (p) { byC[p.c] = p; p.v = (p.m25 / p.m19 - 1) * 100; p.d = p.m25 - p.m19; p.tg = Math.floor(p.m19 / 2); });
+    var up = P.filter(function (p) { return p.m25 > p.m19; }).length, down = P.filter(function (p) { return p.m25 < p.m19; }).length, same = N - up - down;
+    var halved = P.filter(function (p) { return p.m25 <= p.m19 / 2; }).sort(function (a, b) { return a.v - b.v || a.n.localeCompare(b.n, "it"); });
+    var worst = P.filter(function (p) { return p.d > 0; }).sort(function (a, b) { return b.d - a.d || b.v - a.v; }).slice(0, 5);
+    d3.select(".r-title").text("In " + up + " province su " + N + " i morti sulle strade sono più del 2019");
+    d3.select(".r-sub").text("Morti entro 30 giorni in incidenti stradali per provincia del luogo dell’incidente: variazione tra il 2019, anno di riferimento dell’obiettivo europeo, e il 2025");
+    d3.select("#pv-n").text(up);
+    d3.select("#pv-t").text("province su " + N + " con più morti nel 2025 che nel 2019. In " + down + " sono diminuiti, in " + same + " sono rimasti uguali. Solo " + halved.length + " hanno già raggiunto il dimezzamento chiesto dall’Europa per il 2030");
+    var CL = [{ l: "−50% o meno", c: "--blue-1" }, { l: "da −25 a −50%", c: "--blue-3" }, { l: "fino a −25%", c: "--blue-5" }, { l: "uguali", c: "--grey-5" }, { l: "fino a +25%", c: "--red-5" }, { l: "da +25 a +50%", c: "--red-4" }, { l: "oltre +50%", c: "--red-3" }];
+    function kl(p) { var v = p.v; return v <= -50 ? 0 : v <= -25 ? 1 : v < 0 ? 2 : v === 0 ? 3 : v <= 25 ? 4 : v <= 50 ? 5 : 6; }
+    d3.select("#pv-leg").html(CL.map(function (c) { return '<div><i style="background:var(' + c.c + ')"></i><span>' + c.l + "</span></div>"; }).join(""));
+    var Pn = P.slice().sort(function (a, b) { return a.n.localeCompare(b.n, "it"); });
+    d3.select("#pv-list").selectAll("option").data(Pn).enter().append("option").attr("value", function (p) { return p.n; });
+    var sel = null;
+    var host = document.getElementById("c-pv"), tip = R.tooltip(host);
+    R.dismissOutside(host, function () { tip.hide(); });
+    function norm(s) { return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(); }
+    function line(a, b) { return '<div class="ln"><span>' + a + "</span><b>" + b + "</b></div>"; }
+    function msg(p) {
+      if (p.m25 <= p.m19 / 2) return "Rispetto al 2019 i morti sono <b>già dimezzati</b>, da " + p.m19 + " a " + p.m25 + ": il livello richiesto per il 2030 (" + p.tg + " o meno) è stato raggiunto nel 2025.";
+      var h = p.m25 > p.m19 ? "<b>aumentati</b>" : p.m25 < p.m19 ? "<b>diminuiti</b>" : "<b>rimasti uguali</b>";
+      return "Rispetto al 2019 i morti sono " + h + ". Per dimezzarli entro il 2030 dovrebbero scendere a " + p.tg + ": <b>" + (p.m25 - p.tg) + " in meno</b> rispetto al 2025.";
+    }
+    function gauge(p) {
+      var w = 250, h = 118, cx = w / 2, cy = 104, r0 = 50, r1 = 64;
+      var svg = d3.select("#pv-gauge"); svg.selectAll("*").remove(); svg.attr("width", w).attr("height", h).attr("viewBox", "0 0 " + w + " " + h);
+      var fr = function (v) { return Math.max(0, Math.min(1, (20 - v) / 70)); };
+      var ang = function (f) { return -Math.PI / 2 + f * Math.PI; };
+      var arc = d3.arc().innerRadius(r0).outerRadius(r1).cornerRadius(2);
+      var g = svg.append("g").attr("transform", "translate(" + cx + "," + cy + ")");
+      [[0, fr(0), "var(--red-4)"], [fr(0), fr(-44), "var(--grey-5)"], [fr(-44), 1, "var(--blue-2)"]].forEach(function (s) {
+        g.append("path").attr("d", arc({ startAngle: ang(s[0]) + 0.012, endAngle: ang(s[1]) - 0.012 })).style("fill", s[2]);
+      });
+      var a0 = ang(fr(0)), tx = Math.sin(a0) * (r1 + 5), ty = -Math.cos(a0) * (r1 + 5);
+      g.append("line").attr("x1", Math.sin(a0) * (r0 - 2)).attr("y1", -Math.cos(a0) * (r0 - 2)).attr("x2", tx).attr("y2", ty).style("stroke", "var(--ink)").style("stroke-width", 1.2);
+      g.append("text").attr("x", tx - 4).attr("y", ty - 4).attr("text-anchor", "end").style("font-size", "11px").style("fill", "var(--ink-2)").text("2019");
+      g.append("text").attr("x", r1 + 2).attr("y", -r1 + 6).attr("text-anchor", "end").style("font-size", "11px").style("fill", "var(--ink-2)").text("metà");
+      var a = ang(fr(p.v)), L = r1 - 4;
+      g.append("line").attr("x1", 0).attr("y1", 0).attr("x2", Math.sin(a) * L).attr("y2", -Math.cos(a) * L).style("stroke", "var(--ink)").style("stroke-width", 2.4).style("stroke-linecap", "round");
+      g.append("circle").attr("r", 5).style("fill", "var(--ink)");
+    }
+    function chips(sel2, arr, lab) {
+      var c = d3.select(sel2); c.selectAll("*").remove();
+      c.selectAll("button").data(arr).enter().append("button").attr("type", "button").attr("class", "chip").text(lab).on("click", function (ev, p) { pick(p.c); });
+    }
+    function pick(c) {
+      sel = c; var p = byC[c];
+      d3.select("#pv-q").property("value", p.n);
+      d3.select("#pv-panel").html('<h3>' + p.n + '</h3><div class="rg">' + p.reg + "</div>" + line("Morti nel 2019", p.m19) + line("Morti nel 2024", p.m24) + line("Morti nel 2025", p.m25) + line("Variazione 2025 / 2019", sgn(p.v, 1)) +
+        '<svg id="pv-gauge" role="img" aria-label="Distanza dal dimezzamento"></svg><p class="gt">' + msg(p) + '</p><p class="gh">Hanno già dimezzato i morti</p><div class="ch" id="pv-h"></div><p class="gh">Aumenti più forti</p><div class="ch" id="pv-w"></div>');
+      gauge(p);
+      chips("#pv-h", halved, function (q) { return q.n + " " + sgn(q.v, 0); });
+      chips("#pv-w", worst, function (q) { return q.n + " +" + q.d + " morti"; });
+      d3.selectAll("#pv-map path.prov").style("stroke", function (f) { return f.properties.c === sel ? "var(--ink)" : "var(--bg)"; }).style("stroke-width", function (f) { return f.properties.c === sel ? 1.8 : 0.5; })
+        .filter(function (f) { return f.properties.c === sel; }).raise();
+    }
+    d3.select("#pv-q").on("input", function () {
+      var q = norm(this.value), m = P.filter(function (p) { return norm(p.n) === q; })[0];
+      if (m) pick(m.c);
+    });
+    R.responsive(host, function (W, phase) {
+      var MW = Math.floor(document.getElementById("pv-map").getBoundingClientRect().width) || Math.min(W, 380);
+      var proj = d3.geoMercator().fitWidth(MW, GEO), path = d3.geoPath(proj), bb = path.bounds(GEO), H = Math.ceil(bb[1][1]) + 4;
+      var root = d3.select("#pv-map"); root.selectAll("*").remove();
+      var svg = root.append("svg").attr("width", MW).attr("height", H).attr("role", "img").attr("aria-label", "Mappa delle province: variazione dei morti tra il 2019 e il 2025");
+      var ps = svg.append("g").selectAll("path").data(GEO.features).enter().append("path").attr("class", "prov mark").attr("d", path)
+        .style("fill", function (f) { return "var(" + CL[kl(byC[f.properties.c])].c + ")"; }).style("stroke", "var(--bg)").style("stroke-width", 0.5).style("stroke-linejoin", "round");
+      R.enter(ps, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); });
+      ps.on("pointerenter", function (ev, f) {
+          var p = byC[f.properties.c]; ps.classed("is-dimmed", function (g) { return g !== f; });
+          var bb2 = host.getBoundingClientRect(), pb = this.getBoundingClientRect();
+          tip.show(R.tipHTML({ title: p.n + ' <span style="font-weight:400;color:var(--ink-2)">· ' + p.reg + "</span>", value: sgn(p.v, 1), unit: "2025 su 2019", rows: [["Morti 2019", p.m19], ["Morti 2025", p.m25]] }), pb.left + pb.width / 2 - bb2.left, pb.top - bb2.top + pb.height / 2);
+        })
+        .on("pointerleave", function () { ps.classed("is-dimmed", false); tip.hide(); })
+        .on("click", function (ev, f) { pick(f.properties.c); });
+      if (sel) pick(sel);
+    });
+    var start = P.filter(function (p) { return p.n === "Roma"; })[0] || P[0];
+    pick(start.c);
+  }).catch(function (e) { console.error(e); R.fail(document.querySelector(".radar"), e); });
+})();
+</script>
+</body>
+</html>

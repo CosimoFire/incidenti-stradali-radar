@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morti sulle strade nell’Unione europea – Radar QN</title>
+<meta name="claude:search" content="Mappa interattiva dei morti in incidenti stradali ogni milione di abitanti nei Paesi dell Unione europea, 2019 e 2024, con classifica e variazione. Dati Eurostat, stile Radar QN.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+<script src="../assets/dati.js"></script>
+<style>
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+  .chip {
+    font: 500 12.5px/1 var(--sans); color: var(--ink-2); background: transparent;
+    border: 1px solid var(--rule); border-radius: 999px; padding: 7px 11px; cursor: pointer;
+  }
+  .chip:hover { color: var(--ink); border-color: var(--grey-3); }
+  .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .chips--small .chip { font-size: 12px; padding: 6px 9px; }
+  .chip:focus-visible, .r-select:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .chips-label { font-size: 12px; color: var(--ink-2); margin: 0 0 6px; }
+  .r-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); margin: 10px 0 0; }
+  .r-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .r-legend .n { color: var(--grey-3); }
+  .sw--hatch2 { width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--grey-3);
+    background: repeating-linear-gradient(135deg, var(--grey-3) 0 1.5px, var(--bg) 1.5px 4px); }
+  .prov { stroke: var(--bg); stroke-width: .6; stroke-linejoin: round; cursor: pointer; }
+  .prov.is-sel { stroke: var(--ink); stroke-width: 1.8; }
+  .r-select {
+    font: 500 14px var(--sans); color: var(--ink); background: var(--bg);
+    border: 1px solid var(--grey-3); border-radius: 2px; padding: 8px 10px; width: 100%; max-width: 320px;
+  }
+  .card { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .card__name { font: 700 24px/1.1 var(--serif); color: var(--title); margin: 16px 0 0; }
+  .card__reg { font-size: 13px; color: var(--ink-2); margin: 3px 0 0; }
+  .card__empty { font-size: 14px; color: var(--ink-2); margin: 10px 0 0; }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0 4px; }
+  .stat__n { font-size: 28px; font-weight: 700; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .stat__l { font-size: 12px; color: var(--ink-2); line-height: 1.35; margin-top: 4px; }
+  .yrs { margin: 14px 0 0; display: grid; gap: 5px; }
+  .yr { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .yr__y { color: var(--ink-2); }
+  .yr__bar { display: flex; align-items: center; gap: 8px; }
+  .yr__fill { height: 14px; border-radius: 0 2px 2px 0; background: var(--grey-4); min-width: 2px; transition: width .5s cubic-bezier(.2,.7,.2,1); }
+  .yr--now .yr__fill { background: var(--blue); }
+  .yr b { font-weight: 600; }
+  .yrs__cap { font-size: 12px; color: var(--ink-2); margin: 14px 0 0; }
+  .card__txt { font-size: 14px; line-height: 1.45; margin: 12px 0 0; }
+  .card__txt .em { font-weight: 600; }
+  .up { color: var(--red); } .down { color: var(--blue); }
+  .r-chart figcaption.r-chart__sub { margin-bottom: 8px; }
+  .r-defs { margin: 36px 0 0; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .r-defs h2 { font: 600 14px/1.3 var(--sans); margin: 0 0 8px; }
+  .r-defs dl { margin: 0; display: grid; gap: 8px; }
+  .r-defs dt { font-size: 13px; font-weight: 600; }
+  .r-defs dd { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+  [hidden] { display: none !important; }
+  @media (max-width: 519px) {
+    .stat__n { font-size: 24px; }
+    .card__name { font-size: 21px; }
+  }
+</style>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title">Morti sulle strade nell’Unione europea</h1>
+    <p class="r-sub">Quanti morti in incidenti stradali ogni milione di abitanti nei Paesi europei, e come sono cambiati dal 2019</p>
+  </header>
+
+<figure class="r-chart" id="c-eu">
+    <p class="r-chart__head" id="eu-head"></p>
+    <p class="r-chart__sub" id="eu-sub"></p>
+    <div class="chips" id="eu-chips" role="group" aria-label="Indicatore europeo"></div>
+    <div id="eu-map"></div>
+    <div class="r-key" id="eu-key"></div>
+    <div id="eu-rank"></div>
+    <p class="r-note">I dati sono quelli dell’indicatore Eurostat sdg_11_40, che raccoglie le cifre della Commissione europea: morti entro 30 giorni dall’incidente, divisi per la popolazione media dell’anno. L’ultimo anno disponibile su Eurostat è il 2024. Per il 2025 la Commissione indica una media Ue di 43 morti per milione (51 nel 2019): 71 in Bulgaria, 68 in Romania, 65 in Croazia, 24 in Danimarca e 19 in Svezia; per l’Italia circa 49 (dato preliminare). Norvegia, Svizzera e Islanda non fanno parte dell’Ue e sono in grigio nella classifica. Nei Paesi piccoli, come Malta, Lussemburgo e Islanda, pochi casi spostano molto il valore: per questo l’Islanda (da 6 a 13 morti) non compare nella classifica della variazione.</p>
+  </figure>
+
+  <footer class="r-foot">
+    <span>Fonte: Eurostat (sdg_11_40, dati Commissione europea): morti entro 30 giorni per milione di abitanti. Ultimo anno disponibile: 2024</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar, fmt = R.fmt;
+  var MINUS = "−", LOW = 20;
+  function sgn(v, dec) {
+    if (v == null || isNaN(v)) return "–";
+    var s = v > 0.049 ? "+" : (v < -0.049 ? MINUS : "");
+    return s + fmt(Math.abs(v), dec == null ? 0 : dec) + "%";
+  }
+  function nn(v) { return v != null && !isNaN(v); }
+  var AREAS = ["Nord", "Centro", "Sud", "Isole"];
+  var AREA_COL = { "Nord": "var(--blue)", "Centro": "var(--grey)", "Sud": "var(--red-4)", "Isole": "var(--red)" };
+
+  Dati.europa().then(function (D) {
+    function contScale(vals, th, cols) {
+      var cs = getComputedStyle(document.documentElement), rc = cols.map(function (c) { return cs.getPropertyValue(c).trim(); });
+      var lo = d3.min(vals), hi = d3.max(vals), eps = (th[3] - th[0]) * 0.05 || 1;
+      var K = [Math.min(lo, th[0] - eps)].concat(th, [Math.max(hi, th[3] + eps)]);
+      var pos = d3.scaleLinear().domain(K).range([0, 1, 2, 3, 4, 5]).clamp(true);
+      var col = d3.piecewise(d3.interpolateRgb, rc);
+      return { color: function (v) { return col(pos(v) / 5); }, col: col, lo: lo, hi: hi };
+    }
+    function contLegend(sel, S, th, f, unit, W) {
+      sel.html("");
+      var w = Math.min(W, 420), h = 50, id = "cg" + Math.floor(Math.random() * 1e6);
+      var svg = sel.append("svg").attr("width", w).attr("height", h).attr("role", "img").attr("aria-label", "Legenda: " + unit);
+      var gr = svg.append("defs").append("linearGradient").attr("id", id).attr("x1", 0).attr("x2", 1).attr("y1", 0).attr("y2", 0);
+      for (var i = 0; i <= 20; i++) gr.append("stop").attr("offset", (i * 5) + "%").attr("stop-color", S.col(i / 20));
+      svg.append("text").attr("x", 0).attr("y", 11).style("font-size", "12px").style("fill", "var(--ink-2)").text(unit);
+      svg.append("rect").attr("x", 0).attr("y", 18).attr("width", w).attr("height", 10).attr("rx", 2).style("fill", "url(#" + id + ")");
+      th.forEach(function (t, i) {
+        var x = (i + 1) / 5 * w;
+        svg.append("line").attr("x1", x).attr("x2", x).attr("y1", 18).attr("y2", 32).style("stroke", "var(--bg)").style("stroke-width", 1.5);
+        svg.append("text").attr("x", x).attr("y", 44).attr("text-anchor", "middle").style("font-size", "11.5px").style("fill", "var(--ink-2)").text(String(t).replace(".", ",").replace("-", "−"));
+      });
+      svg.append("text").attr("x", 0).attr("y", 44).attr("text-anchor", "start").style("font-size", "11.5px").style("fill", "var(--ink-2)").text(f(S.lo));
+      svg.append("text").attr("x", w).attr("y", 44).attr("text-anchor", "end").style("font-size", "11.5px").style("fill", "var(--ink-2)").text(f(S.hi));
+    }
+    // ================= 8. Europa: morti per milione di abitanti =================
+    var EUD = D.eu, EGEO = { type: "FeatureCollection", features: EUD.geo }, EBY = {}; EUD.rows.forEach(function (r) { EBY[r.c] = r; });
+    var EU27 = EUD.rows.filter(function (r) { return r.eu; }), EAVG = EBY.EU27_2020;
+    var EM = [
+      { id: "p24", chip: "2024", val: function (r) { return r.p24; }, th: [30, 40, 50, 60], cols: ["--blue-5", "--blue-4", "--blue-3", "--blue-2", "--blue-1"],
+        labs: ["Meno di 30", "30-40", "40-50", "50-60", "60 o più"], sub: "Morti in incidenti stradali ogni milione di abitanti nel 2024, nei Paesi dell’Unione europea", f: function (v) { return fmt(v, 0); }, unit: "morti per milione, 2024" },
+      { id: "p19", chip: "2019", val: function (r) { return r.p19; }, th: [30, 40, 50, 60], cols: ["--blue-5", "--blue-4", "--blue-3", "--blue-2", "--blue-1"],
+        labs: ["Meno di 30", "30-40", "40-50", "50-60", "60 o più"], sub: "Morti in incidenti stradali ogni milione di abitanti nel 2019, anno di riferimento dell’obiettivo Ue", f: function (v) { return fmt(v, 0); }, unit: "morti per milione, 2019" },
+      { id: "var", chip: "Variazione 2019-2024", val: function (r) { return r.v; }, th: [-30, -15, 0, 15], cols: ["--blue-1", "--blue-3", "--blue-5", "--red-4", "--red-2"],
+        labs: ["Oltre −30%", "da −30% a −15%", "da −15% a 0", "da 0 a +15%", "Oltre +15%"], sub: "Variazione % dei morti per milione di abitanti tra il 2019 e il 2024", f: function (v) { return sgn(v, 0); }, unit: "tra 2019 e 2024" }
+    ];
+    var em = EM[0];
+    var eRank = EU27.slice().sort(function (a, b) { return b.p24 - a.p24; }), eIt = eRank.map(function (r) { return r.c; }).indexOf("IT") + 1;
+    d3.select("#eu-head").text("L’Italia ha " + fmt(EBY.IT.p24, 0) + " morti per milione di abitanti, sopra la media Ue di " + fmt(EAVG.p24, 0) + ": è " + eIt + "ª su " + EU27.length + " tra i Paesi con più vittime");
+    var hostE = document.getElementById("c-eu"), tipE = R.tooltip(hostE);
+    R.dismissOutside(hostE, function () { tipE.hide(); });
+    function ecls(r) { var v = em.val(r); return d3.bisectLeft(em.th, v + 1e-9); }
+    function etip(r) {
+      return R.tipHTML({ title: r.n + (r.eu ? "" : ' <span style="font-weight:400;color:var(--ink-2)">· non Ue</span>'), value: em.f(em.val(r)), unit: em.unit,
+        rows: [["Per milione, 2019", fmt(r.p19, 0)], ["Per milione, 2024", fmt(r.p24, 0)], ["Morti 2019", fmt(r.m19, 0)], ["Morti 2024", fmt(r.m24, 0)], ["Variazione per milione", sgn(r.v, 0)]] });
+    }
+    var chipsE = d3.select("#eu-chips");
+    chipsE.selectAll("button").data(EM).enter().append("button").attr("class", "chip").attr("type", "button").text(function (m) { return m.chip; })
+      .on("click", function (ev, m) { em = m; drawEu("static"); });
+    function drawEu(phase) {
+      chipsE.selectAll("button").attr("aria-pressed", function (m) { return m === em ? "true" : "false"; });
+      d3.select("#eu-sub").text(em.sub);
+      var W = Math.floor(hostE.getBoundingClientRect().width); if (!W) return;
+      var narrow = R.isNarrow(W), MW = Math.min(W, 560);
+      var proj = d3.geoAzimuthalEqualArea().rotate([-12, -54]).fitWidth(MW, EGEO), path = d3.geoPath(proj);
+      var bb = path.bounds(EGEO), H = Math.ceil(bb[1][1]) + 4;
+      var CSE = em.id !== "var" ? contScale(EU27.map(em.val), em.th, em.cols) : null;
+      var root = d3.select("#eu-map"); root.selectAll("*").remove();
+      var svg = root.append("svg").attr("width", MW).attr("height", H).style("margin", "0 auto").attr("role", "img")
+        .attr("aria-label", "Mappa d’Europa: " + em.sub + ". " + EU27.map(function (r) { return r.n + " " + em.f(em.val(r)); }).join(", "));
+      svg.append("title").text("Mappa d’Europa: " + em.sub);
+      var ps = svg.append("g").selectAll("path").data(EGEO.features).enter().append("path").attr("d", path)
+        .attr("class", function (f) { return EBY[f.properties.c] ? "prov mark" : ""; })
+        .style("stroke", "var(--bg)").style("stroke-width", .6).style("stroke-linejoin", "round")
+        .style("fill", function (f) { var r = EBY[f.properties.c]; return r ? (CSE ? CSE.color(em.val(r)) : "var(" + em.cols[ecls(r)] + ")") : "var(--grey-5)"; })
+        .style("opacity", function (f) { var r = EBY[f.properties.c]; return r && !r.eu ? 0.55 : 1; });
+      var live = ps.filter(function (f) { return EBY[f.properties.c]; });
+      live.on("pointerenter", function (ev, f) {
+          var r = EBY[f.properties.c];
+          live.classed("is-dimmed", function (g) { return g !== f; });
+          var b = hostE.getBoundingClientRect(), pb = this.getBoundingClientRect();
+          tipE.show(etip(r), pb.left + pb.width / 2 - b.left, pb.top - b.top + pb.height / 2);
+        })
+        .on("pointerleave", function () { live.classed("is-dimmed", false); tipE.hide(); });
+      live.filter(function (f) { return f.properties.c === "IT"; }).style("stroke", "var(--ink)").style("stroke-width", 1.6).raise();
+      R.enter(ps, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", function (f) { var r = EBY[f.properties.c]; return r && !r.eu ? 0.55 : 1; }); });
+      var counts = em.cols.map(function () { return 0; }); EU27.forEach(function (r) { counts[ecls(r)]++; });
+      var key = d3.select("#eu-key"); key.selectAll("*").remove();
+      if (CSE) contLegend(key, CSE, em.th, em.f, "Morti ogni milione di abitanti", W); else em.cols.forEach(function (c, i) { key.append("span").html('<i class="sw" style="background:var(' + c + ')"></i>' + em.labs[i] + ' <span class="n">' + counts[i] + "</span>"); });
+      // classifica
+      var rows = EU27.slice().concat([EAVG]).concat(EUD.rows.filter(function (r) { return !r.eu && r.c !== "EU27_2020" && !(em.id === "var" && r.c === "IS"); }));
+      rows.sort(function (a, b) { return em.id === "var" ? em.val(a) - em.val(b) : em.val(b) - em.val(a); });
+      var rowH = 20, m = { top: 4, right: narrow ? 44 : 56, bottom: 4, left: narrow ? 94 : 112 }, RH = m.top + rowH * rows.length + m.bottom, iw = W - m.left - m.right;
+      var rr = d3.select("#eu-rank"); rr.selectAll("*").remove();
+      var sv = rr.append("svg").attr("width", W).attr("height", RH).style("margin-top", "14px").attr("role", "img")
+        .attr("aria-label", "Classifica dei Paesi: " + rows.map(function (r) { return r.n + " " + em.f(em.val(r)); }).join(", "));
+      var vmin = d3.min(rows, em.val), vmax = d3.max(rows, em.val), lo = em.id === "var" ? Math.min(vmin, 0) : 0, hi = em.id === "var" ? Math.max(vmax, 0) : vmax;
+      var x = d3.scaleLinear().domain([lo, hi]).range([0, iw]);
+      var g = sv.append("g").attr("transform", "translate(" + m.left + "," + m.top + ")");
+      var rw = g.selectAll("g.row").data(rows).enter().append("g").attr("class", "row mark").attr("transform", function (d, i) { return "translate(0," + i * rowH + ")"; });
+      rw.append("text").attr("class", "series-label").style("font-weight", function (d) { return d.c === "IT" || d.c === "EU27_2020" ? 700 : 500; }).attr("x", -8).attr("y", rowH / 2 + 1).attr("dy", ".32em").attr("text-anchor", "end").text(function (d) { return d.c === "EU27_2020" ? "Media Ue" : d.n; });
+      var barsE = rw.append("rect").attr("x", function (d) { return x(Math.min(0, em.val(d))); }).attr("y", 3).attr("height", rowH - 6)
+        .attr("width", function (d) { return Math.max(1, Math.abs(x(em.val(d)) - x(0))); })
+        .style("fill", function (d) { return d.c === "IT" ? "var(--red)" : d.c === "EU27_2020" ? "var(--ink)" : d.eu ? "var(--blue)" : "var(--grey-3)"; });
+      R.enter(barsE, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); });
+      rw.append("text").attr("class", "val-label").attr("y", rowH / 2 + 1).attr("dy", ".32em").attr("x", function (d) { return Math.max(x(0), x(em.val(d))) + 5; }).text(function (d) { return em.f(em.val(d)); });
+      if (em.id === "var") g.append("line").attr("class", "baseline").attr("x1", x(0)).attr("x2", x(0)).attr("y1", 0).attr("y2", rowH * rows.length);
+      rw.append("rect").attr("class", "hit").attr("x", -m.left).attr("width", W).attr("height", rowH)
+        .on("pointerenter", function (ev, d) { var i = rows.indexOf(d); tipE.show(etip(d), m.left + Math.min(x(Math.max(0, em.val(d))), iw) + 8, hostE.querySelector("#eu-rank").offsetTop + m.top + i * rowH); })
+        .on("pointerleave", function () { tipE.hide(); });
+    }
+    R.responsive(hostE, function (W, phase) { drawEu(phase); });
+  }).catch(function (e) { console.error(e); R.fail(document.querySelector(".radar"), e); });
+})();
+</script>
+</body>
+</html>

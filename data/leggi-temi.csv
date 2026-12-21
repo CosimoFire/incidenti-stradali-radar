@@ -1,0 +1,6 @@
+id;nome;colore
+reg;Regole di circolazione;var(--blue-2)
+pro;Protezione (casco, cinture);var(--blue-4)
+alc;Alcol e droga;var(--red-3)
+san;Patente e sanzioni;var(--ink)
+ass;Assicurazione e piani;var(--grey-3)

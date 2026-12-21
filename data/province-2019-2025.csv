@@ -1,0 +1,108 @@
+codice;provincia;regione;morti_2019;morti_2024;morti_2025
+IT108;Monza e della Brianza;Lombardia;26;20;14
+IT109;Fermo;Marche;10;13;2
+IT110;Barletta-Andria-Trani;Puglia;10;18;18
+IT111;Sud Sardegna;Sardegna;17;28;27
+ITC11;Torino;Piemonte;97;63;80
+ITC12;Vercelli;Piemonte;17;10;7
+ITC13;Biella;Piemonte;8;10;7
+ITC14;Verbano-Cusio-Ossola;Piemonte;8;1;8
+ITC15;Novara;Piemonte;19;14;21
+ITC16;Cuneo;Piemonte;40;34;37
+ITC17;Asti;Piemonte;16;20;13
+ITC18;Alessandria;Piemonte;27;19;25
+ITC20;Valle d'Aosta;Valle d'Aosta;4;7;9
+ITC31;Imperia;Liguria;11;11;8
+ITC32;Savona;Liguria;12;15;16
+ITC33;Genova;Liguria;33;25;33
+ITC34;La Spezia;Liguria;8;11;13
+ITC41;Varese;Lombardia;40;26;22
+ITC42;Como;Lombardia;22;32;26
+ITC43;Lecco;Lombardia;16;11;11
+ITC44;Sondrio;Lombardia;6;6;7
+ITC45;Milano;Lombardia;106;90;71
+ITC46;Bergamo;Lombardia;42;49;54
+ITC47;Brescia;Lombardia;81;56;65
+ITC48;Pavia;Lombardia;35;32;29
+ITC49;Lodi;Lombardia;9;8;6
+ITC4A;Cremona;Lombardia;22;26;23
+ITC4B;Mantova;Lombardia;33;27;19
+ITD10;Bolzano;Bolzano;46;32;32
+ITD20;Trento;Trento;25;38;21
+ITD31;Verona;Veneto;70;60;52
+ITD32;Vicenza;Veneto;48;29;38
+ITD33;Belluno;Veneto;10;10;11
+ITD34;Treviso;Veneto;56;62;33
+ITD35;Venezia;Veneto;67;48;47
+ITD36;Padova;Veneto;69;49;49
+ITD37;Rovigo;Veneto;16;11;17
+ITD41;Pordenone;Friuli-Venezia Giulia;11;15;18
+ITD42;Udine;Friuli-Venezia Giulia;36;41;34
+ITD43;Gorizia;Friuli-Venezia Giulia;10;4;10
+ITD44;Trieste;Friuli-Venezia Giulia;15;13;11
+ITD51;Piacenza;Emilia-Romagna;22;22;31
+ITD52;Parma;Emilia-Romagna;33;24;21
+ITD53;Reggio nell'Emilia;Emilia-Romagna;30;25;25
+ITD54;Modena;Emilia-Romagna;57;41;45
+ITD55;Bologna;Emilia-Romagna;68;48;52
+ITD56;Ferrara;Emilia-Romagna;33;29;25
+ITD57;Ravenna;Emilia-Romagna;42;38;29
+ITD58;Forlì-Cesena;Emilia-Romagna;43;30;22
+ITD59;Rimini;Emilia-Romagna;24;16;16
+ITE11;Massa-Carrara;Toscana;14;12;10
+ITE12;Lucca;Toscana;30;24;20
+ITE13;Pistoia;Toscana;13;11;10
+ITE14;Firenze;Toscana;44;54;48
+ITE15;Prato;Toscana;12;10;2
+ITE16;Livorno;Toscana;22;18;26
+ITE17;Pisa;Toscana;21;22;23
+ITE18;Arezzo;Toscana;19;14;20
+ITE19;Siena;Toscana;20;13;10
+ITE1A;Grosseto;Toscana;14;10;14
+ITE21;Perugia;Umbria;35;48;22
+ITE22;Terni;Umbria;16;14;14
+ITE31;Pesaro e Urbino;Marche;24;17;19
+ITE32;Ancona;Marche;22;18;22
+ITE33;Macerata;Marche;27;14;28
+ITE34;Ascoli Piceno;Marche;16;10;14
+ITE41;Viterbo;Lazio;20;21;23
+ITE42;Rieti;Lazio;12;15;13
+ITE43;Roma;Lazio;193;196;200
+ITE44;Latina;Lazio;38;55;41
+ITE45;Frosinone;Lazio;32;32;39
+ITF11;L'Aquila;Abruzzo;23;25;23
+ITF12;Teramo;Abruzzo;17;20;13
+ITF13;Pescara;Abruzzo;13;13;14
+ITF14;Chieti;Abruzzo;25;28;26
+ITF21;Isernia;Molise;6;4;3
+ITF22;Campobasso;Molise;22;8;12
+ITF31;Caserta;Campania;62;56;59
+ITF32;Benevento;Campania;11;8;16
+ITF33;Napoli;Campania;87;111;91
+ITF34;Avellino;Campania;12;25;10
+ITF35;Salerno;Campania;51;61;68
+ITF41;Foggia;Puglia;45;54;42
+ITF42;Bari;Puglia;59;53;47
+ITF43;Taranto;Puglia;27;43;27
+ITF44;Brindisi;Puglia;24;30;27
+ITF45;Lecce;Puglia;42;43;29
+ITF51;Potenza;Basilicata;16;22;26
+ITF52;Matera;Basilicata;13;10;13
+ITF61;Cosenza;Calabria;37;37;32
+ITF62;Crotone;Calabria;13;9;5
+ITF63;Catanzaro;Calabria;20;26;22
+ITF64;Vibo Valentia;Calabria;9;5;4
+ITF65;Reggio di Calabria;Calabria;25;19;15
+ITG11;Trapani;Sicilia;23;24;15
+ITG12;Palermo;Sicilia;39;55;59
+ITG13;Messina;Sicilia;26;41;35
+ITG14;Agrigento;Sicilia;19;10;17
+ITG15;Caltanissetta;Sicilia;9;14;11
+ITG16;Enna;Sicilia;6;6;6
+ITG17;Catania;Sicilia;42;46;56
+ITG18;Ragusa;Sicilia;25;19;15
+ITG19;Siracusa;Sicilia;21;25;29
+ITG25;Sassari;Sardegna;17;34;22
+ITG26;Nuoro;Sardegna;16;19;22
+ITG27;Cagliari;Sardegna;16;23;20
+ITG28;Oristano;Sardegna;5;9;9

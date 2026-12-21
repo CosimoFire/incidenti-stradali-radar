@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morti sulle strade, provincia per provincia – Radar QN</title>
+<meta name="claude:search" content="Mappa interattiva delle 107 province italiane con i morti in incidenti stradali: tasso per 100.000 abitanti, numero di morti, per veicolo e per km, indici di mortalità, lesività e gravità, variazione e tendenze, con spiegazione di ogni indicatore. Dati Istat, stile Radar QN.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+<script src="../assets/dati.js"></script>
+<style>
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+  .chip {
+    font: 500 12.5px/1 var(--sans); color: var(--ink-2); background: transparent;
+    border: 1px solid var(--rule); border-radius: 999px; padding: 7px 11px; cursor: pointer;
+  }
+  .chip:hover { color: var(--ink); border-color: var(--grey-3); }
+  .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .chips--small .chip { font-size: 12px; padding: 6px 9px; }
+  .chip:focus-visible, .r-select:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .chips-label { font-size: 12px; color: var(--ink-2); margin: 0 0 6px; }
+  .r-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); margin: 10px 0 0; }
+  .r-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .r-legend .n { color: var(--grey-3); }
+  .sw--hatch2 { width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--grey-3);
+    background: repeating-linear-gradient(135deg, var(--grey-3) 0 1.5px, var(--bg) 1.5px 4px); }
+  .prov { stroke: var(--bg); stroke-width: .6; stroke-linejoin: round; cursor: pointer; }
+  .prov.is-sel { stroke: var(--ink); stroke-width: 1.8; }
+  .r-select {
+    font: 500 14px var(--sans); color: var(--ink); background: var(--bg);
+    border: 1px solid var(--grey-3); border-radius: 2px; padding: 8px 10px; width: 100%; max-width: 320px;
+  }
+  .card { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .card__name { font: 700 24px/1.1 var(--serif); color: var(--title); margin: 16px 0 0; }
+  .card__reg { font-size: 13px; color: var(--ink-2); margin: 3px 0 0; }
+  .card__empty { font-size: 14px; color: var(--ink-2); margin: 10px 0 0; }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0 4px; }
+  .stat__n { font-size: 28px; font-weight: 700; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .stat__l { font-size: 12px; color: var(--ink-2); line-height: 1.35; margin-top: 4px; }
+  .yrs { margin: 14px 0 0; display: grid; gap: 5px; }
+  .yr { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .yr__y { color: var(--ink-2); }
+  .yr__bar { display: flex; align-items: center; gap: 8px; }
+  .yr__fill { height: 14px; border-radius: 0 2px 2px 0; background: var(--grey-4); min-width: 2px; transition: width .5s cubic-bezier(.2,.7,.2,1); }
+  .yr--now .yr__fill { background: var(--blue); }
+  .yr b { font-weight: 600; }
+  .yrs__cap { font-size: 12px; color: var(--ink-2); margin: 14px 0 0; }
+  .card__txt { font-size: 14px; line-height: 1.45; margin: 12px 0 0; }
+  .card__txt .em { font-weight: 600; }
+  .up { color: var(--red); } .down { color: var(--blue); }
+  .r-chart figcaption.r-chart__sub { margin-bottom: 8px; }
+  .r-defs { margin: 36px 0 0; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .r-defs h2 { font: 600 14px/1.3 var(--sans); margin: 0 0 8px; }
+  .r-defs dl { margin: 0; display: grid; gap: 8px; }
+  .r-defs dt { font-size: 13px; font-weight: 600; }
+  .r-defs dd { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+  .ind { margin: 2px 0 14px; padding: 10px 12px; background: var(--bg-2, rgba(0,0,0,.035)); border-left: 3px solid var(--blue); font-size: 13px; line-height: 1.45; color: var(--ink); }
+  .ind p { margin: 0 0 5px; } .ind p:last-child { margin: 0; }
+  .ind b { font-weight: 600; }
+  .ind .ex { color: var(--ink-2); }
+  [hidden] { display: none !important; }
+  @media (max-width: 519px) {
+    .stat__n { font-size: 24px; }
+    .card__name { font-size: 21px; }
+  }
+</style>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title">Morti sulle strade, provincia per provincia</h1>
+    <p class="r-sub">Quanti morti ci sono e quanto sono gravi gli incidenti stradali nelle 107 province italiane, con gli indicatori spiegati</p>
+  </header>
+
+<figure class="r-chart" id="c-map">
+        <p class="r-chart__sub" id="map-sub"></p>
+    <div class="chips" id="groups" role="group" aria-label="Che cosa mostrare sulla mappa"></div>
+    <div class="chips" id="chips" role="group" aria-label="Indicatore da mostrare sulla mappa"></div>
+    <div id="per-wrap">
+      <p class="chips-label">Triennio</p>
+      <div class="chips chips--small" id="periods" role="group" aria-label="Triennio da mostrare"></div>
+    </div>
+    <div class="ind" id="ind-box" aria-live="polite"></div>
+    <div id="map-svg"></div>
+    <div class="r-legend" id="legend"></div>
+    <div class="card" id="card">
+      <label for="sel" class="sr-only">Scegli una provincia</label>
+      <select id="sel" class="r-select"></select>
+      <div id="card-body"></div>
+    </div>
+    <p class="r-note" id="map-note"></p>
+  </figure>
+
+  <footer class="r-foot">
+    <span>Fonte: Istat, Incidenti stradali con lesioni (41_269, 41_270), Popolazione residente (22_289), Tavole sezioni 1-2 anno 2023 (veicoli, km di strada)</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar, fmt = R.fmt;
+  var MINUS = "−", LOW = 20;
+  function sgn(v, dec) {
+    if (v == null || isNaN(v)) return "–";
+    var s = v > 0.049 ? "+" : (v < -0.049 ? MINUS : "");
+    return s + fmt(Math.abs(v), dec == null ? 0 : dec) + "%";
+  }
+  function nn(v) { return v != null && !isNaN(v); }
+  var AREAS = ["Nord", "Centro", "Sud", "Isole"];
+  var AREA_COL = { "Nord": "var(--blue)", "Centro": "var(--grey)", "Sud": "var(--red-4)", "Isole": "var(--red)" };
+
+  Dati.province().then(function (D) {
+    var WIN = D.win, NW = WIN.length, LAST = NW - 1;
+    var P = D.prov.slice(), byC = {}; P.forEach(function (p) { byC[p.c] = p; });
+    var GEO = D.geo, NAT = D.nat, NAZ = D.naz;
+    var Pn = P.slice().sort(function (a, b) { return a.n.localeCompare(b.n, "it"); });
+    function contScale(vals, th, cols) {
+      var cs = getComputedStyle(document.documentElement), rc = cols.map(function (c) { return cs.getPropertyValue(c).trim(); });
+      var lo = d3.min(vals), hi = d3.max(vals), eps = (th[3] - th[0]) * 0.05 || 1;
+      var K = [Math.min(lo, th[0] - eps)].concat(th, [Math.max(hi, th[3] + eps)]);
+      var pos = d3.scaleLinear().domain(K).range([0, 1, 2, 3, 4, 5]).clamp(true);
+      var col = d3.piecewise(d3.interpolateRgb, rc);
+      return { color: function (v) { return col(pos(v) / 5); }, col: col, lo: lo, hi: hi };
+    }
+    function contLegend(sel, S, th, f, unit, W) {
+      sel.html("");
+      var w = Math.min(W, 420), h = 50, id = "cg" + Math.floor(Math.random() * 1e6);
+      var svg = sel.append("svg").attr("width", w).attr("height", h).attr("role", "img").attr("aria-label", "Legenda: " + unit);
+      var gr = svg.append("defs").append("linearGradient").attr("id", id).attr("x1", 0).attr("x2", 1).attr("y1", 0).attr("y2", 0);
+      for (var i = 0; i <= 20; i++) gr.append("stop").attr("offset", (i * 5) + "%").attr("stop-color", S.col(i / 20));
+      svg.append("text").attr("x", 0).attr("y", 11).style("font-size", "12px").style("fill", "var(--ink-2)").text(unit);
+      svg.append("rect").attr("x", 0).attr("y", 18).attr("width", w).attr("height", 10).attr("rx", 2).style("fill", "url(#" + id + ")");
+      th.forEach(function (t, i) {
+        var x = (i + 1) / 5 * w;
+        svg.append("line").attr("x1", x).attr("x2", x).attr("y1", 18).attr("y2", 32).style("stroke", "var(--bg)").style("stroke-width", 1.5);
+        svg.append("text").attr("x", x).attr("y", 44).attr("text-anchor", "middle").style("font-size", "11.5px").style("fill", "var(--ink-2)").text(String(t).replace(".", ",").replace("-", "−"));
+      });
+      svg.append("text").attr("x", 0).attr("y", 44).attr("text-anchor", "start").style("font-size", "11.5px").style("fill", "var(--ink-2)").text(f(S.lo));
+      svg.append("text").attr("x", w).attr("y", 44).attr("text-anchor", "end").style("font-size", "11.5px").style("fill", "var(--ink-2)").text(f(S.hi));
+    }
+    // ================= 2. Mappa =================
+    var BL = ["--blue-5", "--blue-4", "--blue-3", "--blue-2", "--blue-1"];
+    var CATS = ["in miglioramento (significativo)", "in miglioramento (non significativo)", "stabile", "in peggioramento (non significativo)", "in peggioramento (significativo)"];
+    var CATL = ["Migliora in modo significativo", "Migliora", "Stabile", "Peggiora", "Peggiora in modo significativo"];
+    var CATC = ["--blue-1", "--blue-4", "--grey-5", "--red-4", "--red-2"];
+    function varMor(d) { return d.mor[1] > 0 ? (d.mor[LAST] / d.mor[1] - 1) * 100 : null; }
+    function lowVar(d) { return d.mor[1] < LOW || d.mor[LAST] < LOW; }
+    function quant(id, key, th, labs, unit, subf, f) {
+      return { id: id, grp: "x", per: true, th: th, cols: BL, labs: labs, unit: unit, sub: subf, f: f || function (v) { return fmt(v, 1); },
+        val: function (d, w) { return d[key][w]; } };
+    }
+    var METRICS = [
+      Object.assign(quant("tk", "tk", [4, 5, 6, 7], ["Meno di 4", "4–5", "5–6", "6–7", "Oltre 7"], "morti ogni 100.000 abitanti all’anno",
+        function (w) { return "Morti ogni 100.000 abitanti, media annua nel triennio " + WIN[w] + ". I residenti Istat sono disponibili dal 2019"; }),
+        { grp: "risk", chip: "Per 100.000 abitanti" }),
+      Object.assign(quant("mor", "mor", [30, 60, 100, 200], ["Meno di 30", "30–60", "60–100", "100–200", "Oltre 200"], "morti nel triennio",
+        function (w) { return "Morti in incidenti stradali nei tre anni " + WIN[w] + ": numeri assoluti, che seguono soprattutto la popolazione"; }, function (v) { return fmt(v, 0); }),
+        { grp: "risk", chip: "Numero di morti" }),
+      { id: "pv", grp: "risk", chip: "Per 100.000 veicoli (2023)", per: false, th: [4.5, 5.5, 6.5, 8], cols: BL,
+        labs: ["Meno di 4,5", "4,5–5,5", "5,5–6,5", "6,5–8", "Oltre 8"], unit: "morti ogni 100.000 veicoli, 2023",
+        sub: function () { return "Morti ogni 100.000 veicoli circolanti nel 2023 (parco veicolare Aci-Pra): solo il 2023, anno del file Istat con i veicoli per provincia"; },
+        val: function (d) { return d.pv; }, f: function (v) { return fmt(v, 1); } },
+      { id: "pkm", grp: "risk", chip: "Per 100 km di strada (2023)", per: false, th: [0.1, 0.15, 0.2, 0.3], cols: BL,
+        labs: ["Meno di 0,10", "0,10–0,15", "0,15–0,20", "0,20–0,30", "Oltre 0,30"], unit: "morti ogni 100 km di carreggiata, 2023",
+        sub: function () { return "Morti ogni 100 km di carreggiata nel 2023: segue la densità della rete stradale e del traffico, non misura il rischio per chi vive nella provincia"; },
+        val: function (d) { return d.pkm; }, f: function (v) { return fmt(v, 2); } },
+      Object.assign(quant("im", "im", [1, 1.5, 2, 3], ["Meno di 1", "1–1,5", "1,5–2", "2–3", "Oltre 3"], "morti ogni 100 incidenti",
+        function (w) { return "Morti ogni 100 incidenti con lesioni, " + WIN[w] + ": quanto sono letali gli incidenti, non quanti ce ne sono"; }, function (v) { return fmt(v, 2); }),
+        { grp: "sev", chip: "Indice di mortalità" }),
+      Object.assign(quant("il", "il", [130, 135, 140, 150], ["Meno di 130", "130–135", "135–140", "140–150", "Oltre 150"], "feriti ogni 100 incidenti",
+        function (w) { return "Feriti ogni 100 incidenti con lesioni, " + WIN[w] + ": quante persone coinvolge in media un incidente"; }, function (v) { return fmt(v, 0); }),
+        { grp: "sev", chip: "Indice di lesività" }),
+      Object.assign(quant("ig", "ig", [1, 1.4, 1.7, 2.2], ["Meno di 1", "1–1,4", "1,4–1,7", "1,7–2,2", "Oltre 2,2"], "morti ogni 100 tra morti e feriti",
+        function (w) { return "Morti ogni 100 persone tra morti e feriti, " + WIN[w] + ": la quota delle vittime che non sopravvive"; }, function (v) { return fmt(v, 2); }),
+        { grp: "sev", chip: "Indice di gravità" }),
+      { id: "var", grp: "trend", chip: "Variazione dei morti", per: false, low: true, th: [-50, -25, 0, 25],
+        cols: ["--blue-1", "--blue-3", "--blue-5", "--red-4", "--red-2"], labs: ["Dimezzati (−50% o meno)", "da −50% a −25%", "da −25% a 0", "da 0 a +25%", "Oltre +25%"],
+        sub: function () { return "Variazione % dei morti, 2023-25 rispetto al 2017-19: l’obiettivo europeo è −50% entro il 2030"; },
+        val: function (d) { return varMor(d); }, f: function (v) { return sgn(v, 0); }, unit: "morti, 2023-25 su 2017-19" },
+      { id: "tm", grp: "trend", chip: "Tendenza della mortalità", per: false, cat: "tm", cols: CATC, labs: CATL,
+        sub: function () { return "Tendenza dell’indice di mortalità dal primo triennio disponibile al 2023-25 (morti ogni 100 incidenti)"; } },
+      { id: "tl", grp: "trend", chip: "Tendenza della lesività", per: false, cat: "tl", cols: CATC, labs: CATL,
+        sub: function () { return "Tendenza dell’indice di lesività dal primo triennio disponibile al 2023-25 (feriti ogni 100 incidenti)"; } }
+    ];
+    var GROUPS = [["risk", "Quanti morti"], ["sev", "Quanto sono gravi"], ["trend", "Tendenze"]];
+    var cur = METRICS[0], w = LAST, selected = null;
+    function value(m, d) {
+      if (m.cat) return CATS.indexOf(d[m.cat]) >= 0 ? d[m.cat] : null;
+      var v = m.val(d, w); return nn(v) ? v : null;
+    }
+    function cls(m, d) {
+      var v = value(m, d); if (v == null) return -1;
+      if (m.cat) return CATS.indexOf(v);
+      return d3.bisectLeft(m.th, v);
+    }
+    function isLow(m, d) { return m.low && lowVar(d); }
+    function fv(m, d) { var v = value(m, d); if (v == null) return "–"; return m.cat ? CATL[CATS.indexOf(v)] : m.f(v); }
+    var EXPL = {
+      tk: ["Quanti morti ci sono ogni 100.000 residenti in un anno, in media nel triennio. Tiene conto della popolazione e permette di confrontare province grandi e piccole.", "Più il valore è alto, più è alto il rischio per chi vive in quella provincia. La media italiana nel 2023-25 è di 5,1.", "I morti si contano dove avviene l’incidente, anche se la vittima abita altrove: turisti e pendolari fanno salire il valore nelle province di passaggio. I residenti Istat sono disponibili dal 2019."],
+      mor: ["Quante persone sono morte in incidenti stradali nei tre anni mostrati.", "Segue soprattutto la popolazione: una provincia grande avrà più morti anche se la strada è più sicura.", "Non va usato per dire dove si rischia di più: serve il tasso per 100.000 abitanti."],
+      pv: ["Quanti morti ci sono ogni 100.000 veicoli circolanti, nel solo 2023 (parco veicolare Aci-Pra).", "Dice quanto pesano le vittime rispetto ai veicoli presenti in una provincia. Dà un quadro molto simile a quello per abitante.", "Il dato è del solo 2023, quindi non mostra tendenze, e i veicoli sono quelli immatricolati nella provincia, non quelli che vi transitano."],
+      pkm: ["Quanti morti ci sono ogni 100 km di carreggiata, nel solo 2023.", "Il valore cresce dove la rete stradale è fitta e molto trafficata: indica quante vittime si concentrano su ogni tratto di strada.", "Non misura il rischio individuale. Milano o Napoli risultano in cima anche se per chi ci vive il rischio è basso, mentre Nuoro o Rieti, dove il rischio per abitante è alto, hanno pochi morti per km."],
+      im: ["L’indice di mortalità: quanti morti ci sono ogni 100 incidenti con lesioni. Se vale 2,0, in media ogni 100 incidenti muoiono due persone.", "Un valore alto non vuol dire più incidenti, ma incidenti più letali.", "Non è il tasso di mortalità per abitante: dipende anche da quanti incidenti lievi vengono registrati. Va letto insieme al tasso per 100.000 abitanti."],
+      il: ["L’indice di lesività: quanti feriti ci sono ogni 100 incidenti con lesioni. Se vale 145, in media ogni 100 incidenti restano ferite 145 persone.", "Supera 100 perché in uno stesso incidente possono essere coinvolte più persone. Un valore alto indica incidenti che coinvolgono più persone.", "Non distingue tra feriti lievi e gravi, quindi non dice se gli incidenti siano più pericolosi."],
+      ig: ["L’indice di gravità: quanti morti ci sono ogni 100 persone tra morti e feriti, cioè la quota di vittime che non sopravvive.", "Un valore alto indica che tra le persone coinvolte la probabilità di morire è più alta.", "Come gli altri indici per 100 incidenti, dipende da quanti incidenti lievi vengono registrati."],
+      var: ["La variazione dei morti tra il triennio 2017-19 e il 2023-25, in percentuale.", "L’obiettivo europeo è −50% entro il 2030: le province in blu scuro lo hanno già raggiunto, quelle in rosso hanno più morti di prima.", "Nelle province con meno di 20 morti in un triennio (tratteggiate) bastano pochi casi per cambiare molto il risultato."],
+      tm: ["Come è cambiato l’indice di mortalità (morti ogni 100 incidenti) tra il primo triennio disponibile e il 2023-25.", "«Significativo» vuol dire che l’andamento negli anni è abbastanza regolare da non poter essere attribuito al caso; «stabile» che l’indice cambia meno di 0,1 punti.", "Per le province sarde il primo triennio disponibile è il 2017-19, perché i confini sono cambiati."],
+      tl: ["Come è cambiato l’indice di lesività (feriti ogni 100 incidenti) tra il primo triennio disponibile e il 2023-25.", "«Significativo» vuol dire che l’andamento negli anni è abbastanza regolare da non poter essere attribuito al caso; «stabile» che l’indice cambia meno di 1 punto.", "Un indice che scende può dipendere anche da più incidenti lievi registrati."]
+    };
+    function explain() {
+      var e = EXPL[cur.id]; if (!e) return;
+      var vals = P.filter(function (d) { return value(cur, d) != null && !isLow(cur, d) && !(cur.low && false); });
+      var ex = "";
+      if (!cur.cat && vals.length) {
+        vals = vals.slice().sort(function (a, b) { return value(cur, b) - value(cur, a); });
+        var hi = vals[0], lo = vals[vals.length - 1];
+        ex = '<p class="ex">Valore più alto: <b>' + hi.n + "</b> (" + fv(cur, hi) + "); più basso: <b>" + lo.n + "</b> (" + fv(cur, lo) + ").</p>";
+      }
+      d3.select("#ind-box").html("<p><b>Cosa misura.</b> " + e[0] + "</p><p><b>Come si legge.</b> " + e[1] + "</p><p><b>Attenzione.</b> " + e[2] + "</p>" + ex);
+    }
+    var hostM = document.getElementById("c-map"), tipM = R.tooltip(hostM);
+    R.dismissOutside(hostM, function () { tipM.hide(); });
+
+    var chipsG = d3.select("#groups"), chipsM = d3.select("#chips"), chipsP = d3.select("#periods");
+    chipsG.selectAll("button").data(GROUPS).enter().append("button").attr("class", "chip").attr("type", "button")
+      .text(function (g) { return g[1]; })
+      .on("click", function (ev, g) { if (cur.grp !== g[0]) { cur = METRICS.filter(function (m) { return m.grp === g[0]; })[0]; syncChips(); drawMap("static"); card(); } });
+    chipsP.selectAll("button").data(d3.range(NW)).enter().append("button").attr("class", "chip").attr("type", "button")
+      .text(function (i) { return WIN[i]; })
+      .on("click", function (ev, i) { w = i; syncChips(); drawMap("static"); card(); });
+    function syncChips() {
+      explain();
+      chipsG.selectAll("button").attr("aria-pressed", function (g) { return g[0] === cur.grp ? "true" : "false"; });
+      var list = METRICS.filter(function (m) { return m.grp === cur.grp; });
+      var b = chipsM.selectAll("button").data(list, function (m) { return m.id; });
+      b.exit().remove();
+      b.enter().append("button").attr("class", "chip").attr("type", "button").text(function (m) { return m.chip; })
+        .on("click", function (ev, m) { cur = m; syncChips(); drawMap("static"); card(); });
+      chipsM.selectAll("button").attr("aria-pressed", function (m) { return m === cur ? "true" : "false"; });
+      chipsP.selectAll("button").attr("aria-pressed", function (i) { return i === w ? "true" : "false"; });
+      d3.select("#per-wrap").attr("hidden", cur.per ? null : "");
+      d3.select("#map-sub").text(cur.sub(w));
+    }
+    syncChips();
+
+    var sel = d3.select("#sel");
+    sel.append("option").attr("value", "").text("Scegli una provincia…");
+    sel.selectAll("option.p").data(Pn).enter().append("option").attr("class", "p").attr("value", function (d) { return d.c; }).text(function (d) { return d.n; });
+    sel.on("change", function () { selected = this.value || null; paintSel(); card(); });
+    function paintSel() {
+      d3.selectAll("#map-svg .prov").classed("is-sel", function (d) { return d.properties.c === selected; });
+      d3.selectAll("#map-svg .prov").filter(function (d) { return d.properties.c === selected; }).raise();
+      sel.property("value", selected || "");
+    }
+
+    function tipText(t) { return t.replace("in ", "").replace(" (non significativo)", "").replace(" (significativo)", ", in modo significativo"); }
+    function trendSentence(cat) {
+      if (cat === "stabile") return "stabile";
+      return cat.replace(" (non significativo)", "").replace(" (significativo)", ", in modo significativo");
+    }
+    function card() {
+      var body = d3.select("#card-body"); body.html("");
+      if (!selected) {
+        body.append("p").attr("class", "card__empty").text("Tocca una provincia sulla mappa, o sceglila dal menu, per vedere i suoi numeri.");
+        return;
+      }
+      var d = byC[selected], WL = WIN[w];
+      body.append("h3").attr("class", "card__name").text(d.n);
+      body.append("p").attr("class", "card__reg").text(d.reg);
+      var st = body.append("div").attr("class", "stats");
+      function stat(n, l, c) { var s = st.append("div"); s.append("div").attr("class", "stat__n " + (c || "")).text(n); s.append("div").attr("class", "stat__l").html(l); }
+      var vm = varMor(d);
+      stat(nn(d.mor[w]) ? fmt(d.mor[w], 0) : "–", "morti nel " + WL + (w === LAST && vm != null ? "<br>(" + sgn(vm, 0) + " sul 2017-19)" : ""));
+      stat(nn(d.tk[w]) ? fmt(d.tk[w], 1) : "–", "morti ogni 100.000 abitanti all’anno<br>(Italia " + (nn(NAT.tk[w]) ? fmt(NAT.tk[w], 1) : "–") + ")");
+      stat(nn(d.im[w]) ? fmt(d.im[w], 2) : "–", "morti ogni 100 incidenti<br>(Italia " + fmt(NAT.im[w], 2) + ")");
+      var mx = d3.max(d.mor, function (v) { return v; }) || 1;
+      body.append("p").attr("class", "yrs__cap").text("Morti per triennio");
+      var yr = body.append("div").attr("class", "yrs").style("margin-top", "6px").attr("aria-label", "Morti per triennio");
+      d3.range(NW).forEach(function (i) {
+        var row = yr.append("div").attr("class", "yr" + (i === w ? " yr--now" : ""));
+        row.append("span").attr("class", "yr__y").text(WIN[i]);
+        var b = row.append("div").attr("class", "yr__bar");
+        b.append("div").attr("class", "yr__fill").style("width", "0%");
+        b.append("b").text(nn(d.mor[i]) ? fmt(d.mor[i], 0) : "n.d.");
+        setTimeout(function () { b.select(".yr__fill").style("width", (nn(d.mor[i]) ? d.mor[i] / mx * 62 : 0) + "%"); }, 20);
+      });
+      function cl(cat) { return cat.indexOf("miglioramento") >= 0 ? "down" : (cat.indexOf("peggioramento") >= 0 ? "up" : ""); }
+      var t = body.append("p").attr("class", "card__txt");
+      t.html("Indice di mortalità: da <span class=\"em\">" + fmt(d.m0, 2) + "</span> nel " + d.f0 + " a <span class=\"em\">" + fmt(d.m1, 2) + "</span> nel 2023-25, <span class=\"em " + cl(d.tm) + "\">" + trendSentence(d.tm) + "</span>. " +
+        "Indice di lesività: da <span class=\"em\">" + fmt(d.l0, 0) + "</span> a <span class=\"em\">" + fmt(d.l1, 0) + "</span>, <span class=\"em " + cl(d.tl) + "\">" + trendSentence(d.tl) + "</span>.");
+      var DI = D.den.it;
+      var t3 = body.append("p").attr("class", "card__txt");
+      t3.html("Nel 2023, solo per quest’anno: <span class=\"em\">" + fmt(d.pab, 1) + "</span> morti ogni 100.000 abitanti (Italia " + fmt(DI.ab, 1) + "), <span class=\"em\">" + fmt(d.pv, 1) + "</span> ogni 100.000 veicoli (Italia " + fmt(DI.vei, 1) + ") e <span class=\"em\">" + fmt(d.pkm, 2) + "</span> ogni 100 km di strada (Italia " + fmt(DI.km, 2) + ").");
+      var tot = d3.sum(d.mor.filter(nn));
+      var t2 = body.append("p").attr("class", "card__txt");
+      t2.html("In totale <span class=\"em\">" + fmt(d.mor[LAST], 0) + "</span> morti nel 2023-25" + (nn(d.mor[1]) && d.mor[1] > 0 ? " contro <span class=\"em\">" + fmt(d.mor[1], 0) + "</span> nel 2017-19" : "") + "." +
+        (d.mor[LAST] < LOW || (nn(d.mor[w]) && d.mor[w] < LOW) ? " Con meno di " + LOW + " morti in tre anni i valori sono instabili: pochi casi bastano a cambiare i numeri." : ""));
+    }
+
+    function tipFor(d) {
+      var rows;
+      if (cur.cat) {
+        var k = cur.cat === "tm" ? ["Indice di mortalità", d.m0, d.m1, 2] : ["Indice di lesività", d.l0, d.l1, 0];
+        rows = [[k[0], fmt(k[1], k[3]) + " → " + fmt(k[2], k[3])], ["Da", d.f0 + " a 2023-25"], ["Morti 2023-25", fmt(d.mor[LAST], 0)]];
+      } else if (cur.id === "pv" || cur.id === "pkm") {
+        rows = [["Morti 2023", fmt(d.m23, 0)], ["Veicoli", fmt(d.veic, 0)], ["Km di carreggiata", fmt(d.km, 0)], ["Per 100.000 ab.", fmt(d.pab, 1)]];
+      } else if (cur.id === "var") {
+        rows = [["Morti 2017-19", fmt(d.mor[1], 0)], ["Morti 2023-25", fmt(d.mor[LAST], 0)], ["Per 100.000 ab.", nn(d.tk[LAST]) ? fmt(d.tk[LAST], 1) : "–"]];
+      } else {
+        rows = [["Morti " + WIN[w], nn(d.mor[w]) ? fmt(d.mor[w], 0) : "n.d."], ["Per 100.000 ab.", nn(d.tk[w]) ? fmt(d.tk[w], 1) : "n.d."],
+          ["Morti per 100 inc.", nn(d.im[w]) ? fmt(d.im[w], 2) : "n.d."], ["Feriti per 100 inc.", nn(d.il[w]) ? fmt(d.il[w], 0) : "n.d."]];
+        var keep = { tk: 1, mor: 0, im: 2, il: 3, ig: -1 }[cur.id];
+        if (cur.id === "ig") rows.push(["Morti su 100 vittime", nn(d.ig[w]) ? fmt(d.ig[w], 2) : "n.d."]);
+      }
+      var note = "";
+      if (isLow(cur, d)) note = "Meno di " + LOW + " morti in un triennio: la variazione non è affidabile";
+      else if (nn(d.mor[w]) && d.mor[w] < LOW && !cur.cat && cur.id !== "var") note = "Meno di " + LOW + " morti nel triennio: valore instabile";
+      var v = value(cur, d);
+      return R.tipHTML({ title: d.n + ' <span style="font-weight:400;color:var(--ink-2)">· ' + d.reg + "</span>", value: v == null ? "n.d." : fv(cur, d), unit: cur.cat ? "" : cur.unit, rows: rows, note: note });
+    }
+
+    function drawMap(phase) {
+      var W = Math.floor(hostM.getBoundingClientRect().width);
+      if (!W) return;
+      var proj = d3.geoMercator().fitWidth(Math.min(W, 560), GEO);
+      var path = d3.geoPath(proj);
+      var b = path.bounds(GEO), H = Math.ceil(b[1][1]) + 4;
+      var root = d3.select("#map-svg"); root.selectAll("*").remove();
+      var svg = root.append("svg").attr("width", Math.min(W, 560)).attr("height", H).style("margin", "0 auto").attr("role", "img")
+        .attr("aria-label", "Mappa delle province italiane: " + cur.sub(w));
+      svg.append("title").text("Mappa delle province: " + cur.sub(w));
+      var defs = svg.append("defs");
+      var CS = (!cur.cat && cur.id !== "var") ? contScale(P.map(function (d) { return value(cur, d); }).filter(nn), cur.th, cur.cols) : null;
+      var pt = defs.append("pattern").attr("id", "hatch").attr("width", 4).attr("height", 4).attr("patternUnits", "userSpaceOnUse").attr("patternTransform", "rotate(45)");
+      pt.append("rect").attr("width", 4).attr("height", 4).style("fill", "var(--bg)");
+      pt.append("line").attr("x1", 0).attr("y1", 0).attr("x2", 0).attr("y2", 4).style("stroke", "var(--grey-3)").style("stroke-width", 1.6);
+      var ps = svg.append("g").selectAll("path").data(GEO.features).enter().append("path").attr("class", "prov mark")
+        .attr("d", path)
+        .style("fill", function (f) { var d = byC[f.properties.c], k = cls(cur, d); return (k < 0 || isLow(cur, d)) ? "url(#hatch)" : (CS ? CS.color(value(cur, d)) : "var(" + cur.cols[k] + ")"); })
+        .attr("aria-label", function (f) { var d = byC[f.properties.c]; return d.n + ": " + fv(cur, d) + " " + (cur.cat ? "" : cur.unit); });
+      R.enter(ps, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); });
+      ps.on("pointerenter", function (ev, f) {
+          var d = byC[f.properties.c];
+          ps.classed("is-dimmed", function (g) { return g !== f; });
+          var bb = hostM.getBoundingClientRect(), pb = this.getBoundingClientRect();
+          tipM.show(tipFor(d), pb.left + pb.width / 2 - bb.left, pb.top - bb.top + pb.height / 2);
+        })
+        .on("pointerleave", function () { ps.classed("is-dimmed", false); tipM.hide(); })
+        .on("click", function (ev, f) { selected = f.properties.c; paintSel(); card(); });
+      paintSel();
+      var counts = cur.cols.map(function () { return 0; }), low = 0, nd = 0;
+      P.forEach(function (d) { var k = cls(cur, d); if (k < 0) nd++; else if (isLow(cur, d)) low++; else counts[k]++; });
+      var lg = d3.select("#legend"); lg.html("");
+      if (CS) contLegend(lg, CS, cur.th, cur.f, cur.unit.charAt(0).toUpperCase() + cur.unit.slice(1), W);
+      else cur.cols.forEach(function (c, i) {
+        lg.append("span").html('<i class="sw" style="background:var(' + c + ')"></i>' + cur.labs[i] + ' <span class="n">' + counts[i] + "</span>");
+      });
+      if (low) lg.append("span").html('<i class="sw--hatch2"></i>Meno di ' + LOW + ' morti in un triennio <span class="n">' + low + "</span>");
+      if (nd) lg.append("span").html('<i class="sw--hatch2"></i>Dato non disponibile <span class="n">' + nd + "</span>");
+    }
+    R.responsive(hostM, function (W, phase) { drawMap(phase); });
+    card();
+    d3.select("#map-note").text("Per ridurre il peso del caso nelle province piccole i dati sono medie su tre anni. Il tasso per 100.000 abitanti c’è dal triennio 2019-21. Per veicolo e per km di strada c’è solo il 2023. In Sardegna il primo triennio è il 2017-19, perché l’Istat ha ridisegnato le province nel 2017. Nelle variazioni sono tratteggiate le province con meno di " + LOW + " morti in un triennio.");
+
+  }).catch(function (e) { console.error(e); R.fail(document.querySelector(".radar"), e); });
+})();
+</script>
+</body>
+</html>

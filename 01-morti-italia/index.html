@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morti sulle strade in Italia e obiettivo europeo – Radar QN</title>
+<meta name="claude:search" content="Grafico interattivo a barre dei morti in incidenti stradali in Italia dal 2016 al 2025 e del percorso per dimezzarli entro il 2030 rispetto al 2019, obiettivo europeo. Dati Istat, stile Radar QN.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+<script src="../assets/dati.js"></script>
+<style>
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+  .chip {
+    font: 500 12.5px/1 var(--sans); color: var(--ink-2); background: transparent;
+    border: 1px solid var(--rule); border-radius: 999px; padding: 7px 11px; cursor: pointer;
+  }
+  .chip:hover { color: var(--ink); border-color: var(--grey-3); }
+  .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .chips--small .chip { font-size: 12px; padding: 6px 9px; }
+  .chip:focus-visible, .r-select:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .chips-label { font-size: 12px; color: var(--ink-2); margin: 0 0 6px; }
+  .r-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); margin: 10px 0 0; }
+  .r-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .r-legend .n { color: var(--grey-3); }
+  .sw--hatch2 { width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--grey-3);
+    background: repeating-linear-gradient(135deg, var(--grey-3) 0 1.5px, var(--bg) 1.5px 4px); }
+  .prov { stroke: var(--bg); stroke-width: .6; stroke-linejoin: round; cursor: pointer; }
+  .prov.is-sel { stroke: var(--ink); stroke-width: 1.8; }
+  .r-select {
+    font: 500 14px var(--sans); color: var(--ink); background: var(--bg);
+    border: 1px solid var(--grey-3); border-radius: 2px; padding: 8px 10px; width: 100%; max-width: 320px;
+  }
+  .card { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .card__name { font: 700 24px/1.1 var(--serif); color: var(--title); margin: 16px 0 0; }
+  .card__reg { font-size: 13px; color: var(--ink-2); margin: 3px 0 0; }
+  .card__empty { font-size: 14px; color: var(--ink-2); margin: 10px 0 0; }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0 4px; }
+  .stat__n { font-size: 28px; font-weight: 700; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .stat__l { font-size: 12px; color: var(--ink-2); line-height: 1.35; margin-top: 4px; }
+  .yrs { margin: 14px 0 0; display: grid; gap: 5px; }
+  .yr { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .yr__y { color: var(--ink-2); }
+  .yr__bar { display: flex; align-items: center; gap: 8px; }
+  .yr__fill { height: 14px; border-radius: 0 2px 2px 0; background: var(--grey-4); min-width: 2px; transition: width .5s cubic-bezier(.2,.7,.2,1); }
+  .yr--now .yr__fill { background: var(--blue); }
+  .yr b { font-weight: 600; }
+  .yrs__cap { font-size: 12px; color: var(--ink-2); margin: 14px 0 0; }
+  .card__txt { font-size: 14px; line-height: 1.45; margin: 12px 0 0; }
+  .card__txt .em { font-weight: 600; }
+  .up { color: var(--red); } .down { color: var(--blue); }
+  .r-chart figcaption.r-chart__sub { margin-bottom: 8px; }
+  .r-defs { margin: 36px 0 0; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .r-defs h2 { font: 600 14px/1.3 var(--sans); margin: 0 0 8px; }
+  .r-defs dl { margin: 0; display: grid; gap: 8px; }
+  .r-defs dt { font-size: 13px; font-weight: 600; }
+  .r-defs dd { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+  [hidden] { display: none !important; }
+  @media (max-width: 519px) {
+    .stat__n { font-size: 24px; }
+    .card__name { font-size: 21px; }
+  }
+</style>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title">Morti sulle strade in Italia e obiettivo europeo</h1>
+    <p class="r-sub">Quanti morti ci sono ogni anno e quanto manca per dimezzarli entro il 2030, come chiede l’Unione europea</p>
+  </header>
+
+  <figure class="r-chart" id="c-it">
+    <p class="r-chart__sub">Morti in incidenti stradali per anno, 2016-2025, e percorso per dimezzarli entro il 2030 rispetto al 2019</p>
+    <div class="r-key" id="it-key"></div>
+    <div id="it-svg"></div>
+    <p class="r-note">Il percorso teorico dell’obiettivo europeo prevede un calo costante di circa il 6,1% l’anno dal 2019 (3.173 morti) al 2030 (1.586). L’obiettivo ufficiale conta anche i feriti gravi, che qui non sono disponibili: il confronto è solo sui morti, entro 30 giorni dall’incidente. Nel 2020 i morti sono calati anche per le restrizioni legate alla pandemia.</p>
+  </figure>
+
+  <footer class="r-foot">
+    <span>Fonte: Istat, Incidenti stradali con lesioni a persone (dataflow 41_270), morti entro 30 giorni; obiettivo Road Safety Policy Framework 2021-2030 (Commissione europea)</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar, fmt = R.fmt;
+  var MINUS = "−", LOW = 20;
+  function sgn(v, dec) {
+    if (v == null || isNaN(v)) return "–";
+    var s = v > 0.049 ? "+" : (v < -0.049 ? MINUS : "");
+    return s + fmt(Math.abs(v), dec == null ? 0 : dec) + "%";
+  }
+  function nn(v) { return v != null && !isNaN(v); }
+  var AREAS = ["Nord", "Centro", "Sud", "Isole"];
+  var AREA_COL = { "Nord": "var(--blue)", "Centro": "var(--grey)", "Sud": "var(--red-4)", "Isole": "var(--red)" };
+
+  Dati.italia().then(function (D) {
+    var NAZ = D.naz, Y = NAZ.anni, M = NAZ.morti;
+    var BASE = M[Y.indexOf(2019)], RATE = Math.pow(0.5, 1 / 11);
+    function target(y) { return BASE * Math.pow(RATE, y - 2019); }
+    var YEARS = d3.range(2016, 2031);
+    var last = M[M.length - 1], t25 = target(2025), gap = last - t25;
+    d3.select("#it-key").html('<span><i class="sw" style="background:var(--grey-3)"></i>Morti</span><span><i class="sw" style="background:var(--blue)"></i>Anno di riferimento (2019)</span><span><i class="sw" style="background:none;border:1.5px dashed var(--red)"></i>Percorso da tenere per raggiungere l’obiettivo (linea tratteggiata)</span>');
+    var host = document.getElementById("c-it"), tip = R.tooltip(host);
+    R.dismissOutside(host, function () { tip.hide(); });
+    R.responsive(host, function (W, phase) {
+      var narrow = R.isNarrow(W), m = { top: 30, right: 6, bottom: 28, left: 40 };
+      var H = narrow ? 330 : 380, iw = W - m.left - m.right, ih = H - m.top - m.bottom;
+      var root = d3.select("#it-svg"); root.selectAll("*").remove();
+      var svg = root.append("svg").attr("width", W).attr("height", H).attr("role", "img")
+        .attr("aria-label", "Morti sulle strade italiane per anno dal 2016 al 2025 e percorso dell’obiettivo europeo: " + Y.map(function (y, i) { return y + " " + fmt(M[i], 0); }).join(", ") + "; obiettivo 2030: " + fmt(target(2030), 0));
+      svg.append("title").text("Morti sulle strade italiane e obiettivo europeo");
+      var x = d3.scaleBand().domain(YEARS).range([0, iw]).paddingInner(0.18).paddingOuter(0.02);
+      var y = d3.scaleLinear().domain([0, 3600]).range([ih, 0]);
+      var g = svg.append("g").attr("transform", "translate(" + m.left + "," + m.top + ")");
+      var gg = g.append("g").attr("class", "grid");
+      y.ticks(4).forEach(function (tk) {
+        gg.append("line").attr("x1", 0).attr("x2", iw).attr("y1", y(tk)).attr("y2", y(tk));
+        g.append("text").attr("x", -6).attr("y", y(tk)).attr("dy", ".32em").attr("text-anchor", "end").style("font-size", "12px").style("fill", "var(--ink-2)").text(fmt(tk, 0));
+      });
+      YEARS.forEach(function (yr) {
+        if (narrow && yr % 2 === 1 && yr !== 2025 && yr !== 2030) return;
+        g.append("text").attr("x", x(yr) + x.bandwidth() / 2).attr("y", ih + 18).attr("text-anchor", "middle").style("font-size", narrow ? "11px" : "12px").style("fill", "var(--ink-2)").text(narrow ? String(yr).slice(2) : yr);
+      });
+      // percorso (barre tratteggiate)
+      var tg = g.selectAll("rect.t").data(YEARS.filter(function (yr) { return yr > 2019; })).enter().append("rect").attr("class", "t")
+        .attr("x", function (yr) { return x(yr); }).attr("width", x.bandwidth()).attr("y", function (yr) { return y(target(yr)); }).attr("height", function (yr) { return ih - y(target(yr)); })
+        .style("fill", "none").style("stroke", "var(--red)").style("stroke-width", 1.4).style("stroke-dasharray", "4 3");
+      // morti osservati
+      var bars = g.selectAll("rect.o").data(Y.map(function (yr, i) { return { y: yr, v: M[i] }; })).enter().append("rect").attr("class", "o mark")
+        .attr("x", function (d) { return x(d.y); }).attr("width", x.bandwidth()).attr("y", function (d) { return y(d.v); }).attr("height", function (d) { return ih - y(d.v); })
+        .style("fill", function (d) { return d.y === 2019 ? "var(--blue)" : "var(--grey-3)"; });
+      R.enter(bars, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); });
+      R.enter(tg, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); }, 200);
+      g.selectAll("text.v").data(Y.map(function (yr, i) { return { y: yr, v: M[i] }; })).enter().append("text").attr("class", "val-label")
+        .attr("x", function (d) { return x(d.y) + x.bandwidth() / 2; }).attr("y", function (d) { return y(d.v) - 5; }).attr("text-anchor", "middle")
+        .style("font-size", narrow ? "10px" : "11.5px").style("display", function (d) { return narrow && d.y !== 2019 && d.y !== 2025 ? "none" : null; }).text(function (d) { return fmt(d.v, 0); });
+      [2030].forEach(function (yr) {
+        g.append("text").attr("x", x(yr) + x.bandwidth() / 2).attr("y", y(target(yr)) - 5).attr("text-anchor", "middle").style("font-size", "11.5px").style("font-weight", 700).style("fill", "var(--red)").text(fmt(target(yr), 0));
+      });
+      // distanza nel 2025: parentesi a destra della barra, nello spazio libero sopra le barre del percorso
+      var xb = x(2025) + x.bandwidth() + 5, ya = y(last), yb = y(t25);
+      var an = g.append("g").attr("class", "anno");
+      an.append("path").attr("d", "M" + (xb - 3) + "," + ya + "H" + xb + "V" + yb + "H" + (xb - 3)).style("fill", "none").style("stroke", "var(--ink)").style("stroke-width", 1.4);
+      an.append("text").attr("x", xb + 7).attr("y", (ya + yb) / 2 - 2).attr("text-anchor", "start").style("font-weight", 700).style("font-size", narrow ? "11.5px" : "12.5px").text("+" + fmt(gap, 0) + " morti");
+      an.append("text").attr("x", xb + 7).attr("y", (ya + yb) / 2 + 13).attr("text-anchor", "start").style("font-size", narrow ? "10.5px" : "11.5px").style("fill", "var(--ink-2)").text("rispetto al percorso");
+      g.append("rect").attr("class", "hit").attr("x", 0).attr("y", 0).attr("width", iw).attr("height", ih).style("fill", "transparent")
+        .on("pointermove", function (ev) {
+          var px = d3.pointer(ev, g.node())[0], yr = YEARS.filter(function (v) { return px >= x(v) - 2 && px <= x(v) + x.bandwidth() + 2; })[0];
+          if (yr == null) { tip.hide(); return; }
+          var i = Y.indexOf(yr), rows = [];
+          if (i >= 0) rows.push(["Morti", fmt(M[i], 0)]);
+          if (yr >= 2019) rows.push([yr === 2019 ? "Anno di riferimento" : "Percorso obiettivo", fmt(target(yr), 0)]);
+          if (i >= 0 && yr > 2019) rows.push(["Rispetto al percorso", "+" + fmt(M[i] - target(yr), 0) + " (" + sgn((M[i] / target(yr) - 1) * 100, 0) + ")"]);
+          tip.show(R.tipHTML({ title: String(yr), value: i >= 0 ? fmt(M[i], 0) : fmt(target(yr), 0), unit: i >= 0 ? "morti" : "morti, percorso obiettivo", rows: rows }), m.left + x(yr) + x.bandwidth() / 2, m.top + y(i >= 0 ? M[i] : target(yr)));
+        })
+        .on("pointerleave", function () { tip.hide(); });
+    });
+  }).catch(function (e) { console.error(e); R.fail(document.querySelector(".radar"), e); });
+})();
+</script>
+</body>
+</html>

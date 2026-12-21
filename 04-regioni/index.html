@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le regioni italiane e l’obiettivo europeo sui morti sulle strade – Radar QN</title>
+<meta name="claude:search" content="Grafico interattivo a barre della distanza delle regioni italiane dall obiettivo europeo di dimezzare i morti sulle strade entro il 2030: variazione dei morti 2025 su 2019 e ritmo di calo necessario. Dati Istat, stile Radar QN.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+<script src="../assets/dati.js"></script>
+<style>
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+  .chip {
+    font: 500 12.5px/1 var(--sans); color: var(--ink-2); background: transparent;
+    border: 1px solid var(--rule); border-radius: 999px; padding: 7px 11px; cursor: pointer;
+  }
+  .chip:hover { color: var(--ink); border-color: var(--grey-3); }
+  .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .chips--small .chip { font-size: 12px; padding: 6px 9px; }
+  .chip:focus-visible, .r-select:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .chips-label { font-size: 12px; color: var(--ink-2); margin: 0 0 6px; }
+  .r-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); margin: 10px 0 0; }
+  .r-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .r-legend .n { color: var(--grey-3); }
+  .sw--hatch2 { width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--grey-3);
+    background: repeating-linear-gradient(135deg, var(--grey-3) 0 1.5px, var(--bg) 1.5px 4px); }
+  .prov { stroke: var(--bg); stroke-width: .6; stroke-linejoin: round; cursor: pointer; }
+  .prov.is-sel { stroke: var(--ink); stroke-width: 1.8; }
+  .r-select {
+    font: 500 14px var(--sans); color: var(--ink); background: var(--bg);
+    border: 1px solid var(--grey-3); border-radius: 2px; padding: 8px 10px; width: 100%; max-width: 320px;
+  }
+  .card { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .card__name { font: 700 24px/1.1 var(--serif); color: var(--title); margin: 16px 0 0; }
+  .card__reg { font-size: 13px; color: var(--ink-2); margin: 3px 0 0; }
+  .card__empty { font-size: 14px; color: var(--ink-2); margin: 10px 0 0; }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0 4px; }
+  .stat__n { font-size: 28px; font-weight: 700; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .stat__l { font-size: 12px; color: var(--ink-2); line-height: 1.35; margin-top: 4px; }
+  .yrs { margin: 14px 0 0; display: grid; gap: 5px; }
+  .yr { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .yr__y { color: var(--ink-2); }
+  .yr__bar { display: flex; align-items: center; gap: 8px; }
+  .yr__fill { height: 14px; border-radius: 0 2px 2px 0; background: var(--grey-4); min-width: 2px; transition: width .5s cubic-bezier(.2,.7,.2,1); }
+  .yr--now .yr__fill { background: var(--blue); }
+  .yr b { font-weight: 600; }
+  .yrs__cap { font-size: 12px; color: var(--ink-2); margin: 14px 0 0; }
+  .card__txt { font-size: 14px; line-height: 1.45; margin: 12px 0 0; }
+  .card__txt .em { font-weight: 600; }
+  .up { color: var(--red); } .down { color: var(--blue); }
+  .r-chart figcaption.r-chart__sub { margin-bottom: 8px; }
+  .r-defs { margin: 36px 0 0; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .r-defs h2 { font: 600 14px/1.3 var(--sans); margin: 0 0 8px; }
+  .r-defs dl { margin: 0; display: grid; gap: 8px; }
+  .r-defs dt { font-size: 13px; font-weight: 600; }
+  .r-defs dd { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+  #view-ue, #view-gap { position: relative; }
+  [hidden] { display: none !important; }
+  @media (max-width: 519px) {
+    .stat__n { font-size: 24px; }
+    .card__name { font-size: 21px; }
+  }
+</style>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title">Le regioni italiane e l’obiettivo europeo</h1>
+    <p class="r-sub">Quanto sono lontane le regioni dall’obiettivo di dimezzare i morti sulle strade entro il 2030</p>
+  </header>
+
+  <figure class="r-chart" id="c-reg">
+    <p class="r-chart__head" id="reg-head"></p>
+    <p class="r-chart__sub" id="reg-sub"></p>
+    <div class="chips" id="reg-chips" role="group" aria-label="Vista"></div>
+    <div id="view-ue">
+      <div id="ue-svg"></div>
+      <p class="r-note" id="ue-note"></p>
+    </div>
+    <div id="view-gap" hidden>
+      <div class="r-key" id="gap-key"></div>
+      <div id="gap-svg"></div>
+      <p class="r-note" id="gap-note"></p>
+    </div>
+  </figure>
+
+  <footer class="r-foot">
+    <span>Fonte: Istat, Incidenti stradali con lesioni a persone, tavole regionali 2025 (morti entro 30 giorni, 2019 e 2025); obiettivo Road Safety Policy Framework 2021-2030</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar, fmt = R.fmt;
+  var MINUS = "−", LOW = 20;
+  function sgn(v, dec) {
+    if (v == null || isNaN(v)) return "–";
+    var s = v > 0.049 ? "+" : (v < -0.049 ? MINUS : "");
+    return s + fmt(Math.abs(v), dec == null ? 0 : dec) + "%";
+  }
+  function nn(v) { return v != null && !isNaN(v); }
+  var AREAS = ["Nord", "Centro", "Sud", "Isole"];
+  var AREA_COL = { "Nord": "var(--blue)", "Centro": "var(--grey)", "Sud": "var(--red-4)", "Isole": "var(--red)" };
+
+  Dati.regioni().then(function (D) {
+    var HEADS = {};
+    var NS_ORD = ['Piemonte', 'Valle d\'Aosta', 'Lombardia', 'Bolzano', 'Trento', 'Veneto', 'Friuli-Venezia Giulia', 'Liguria', 'Emilia-Romagna', 'Toscana', 'Umbria', 'Marche', 'Lazio', 'Abruzzo', 'Molise', 'Campania', 'Puglia', 'Basilicata', 'Calabria', 'Sicilia', 'Sardegna'];
+    function nsKey(r) { return NS_ORD.indexOf(r.r); }
+    var EXCL = (new URLSearchParams(location.search).get('escludi') || '').split('|').filter(Boolean);
+    // ================= 6. Obiettivo Ue per regione =================
+    var itM0 = d3.sum(D.ue, function (r) { return r.m0; }), itM1 = d3.sum(D.ue, function (r) { return r.m1; });
+    var UE = D.ue.filter(function (r) { return EXCL.indexOf(r.r) < 0; }).sort(function (a, b) { return nsKey(a) - nsKey(b); });
+    UE.unshift({ r: "Italia", m0: itM0, m1: itM1, v: (itM1 / itM0 - 1) * 100, soglia: Math.floor(itM0 / 2), tot: true });
+    var best = D.ue.slice().sort(function (a, b) { return a.v - b.v; })[0];
+    var nHalf = D.ue.filter(function (r) { return r.v <= -50; }).length, nUp = D.ue.filter(function (r) { return r.v > 0; }).length;
+    HEADS.ue = ((nHalf === 0 ? "Nessuna regione ha dimezzato i morti: la più vicina è " + best.r + " (" + sgn(best.v, 0) + ")" : nHalf + " regioni hanno dimezzato i morti") + ", mentre in " + nUp + " sono aumentati");
+    var hostU = document.getElementById("view-ue"), tipU = R.tooltip(hostU);
+    R.dismissOutside(hostU, function () { tipU.hide(); });
+    R.responsive(hostU, function (W, phase) {
+      var narrow = R.isNarrow(W), rowH = 24;
+      var m = { top: 26, right: narrow ? 56 : 112, bottom: 4, left: narrow ? 96 : 128 };
+      var H = m.top + rowH * UE.length + m.bottom, iw = W - m.left - m.right;
+      var root = d3.select("#ue-svg"); root.selectAll("*").remove();
+      var svg = root.append("svg").attr("width", W).attr("height", H).attr("role", "img")
+        .attr("aria-label", "Variazione dei morti per regione, 2025 su 2019: " + UE.map(function (r) { return r.r + " " + sgn(r.v, 0); }).join(", "));
+      svg.append("title").text("Variazione dei morti per regione rispetto all’obiettivo Ue");
+      var lo = -55, hi = Math.max(25, d3.max(UE, function (r) { return r.v; }));
+      var x = d3.scaleLinear().domain([lo, hi]).range([0, iw]);
+      var g = svg.append("g").attr("transform", "translate(" + m.left + "," + m.top + ")");
+      var rows = g.selectAll("g.row").data(UE).enter().append("g").attr("class", "row mark").attr("transform", function (d, i) { return "translate(0," + i * rowH + ")"; });
+      rows.append("text").attr("class", "series-label").style("font-weight", function (d) { return d.tot ? 700 : 500; }).attr("x", -8).attr("y", rowH / 2 + 1).attr("dy", ".32em").attr("text-anchor", "end")
+        .text(function (d) { var s = d.r; return narrow && s.length > 13 ? s.replace("Friuli-Venezia Giulia", "Friuli-V. G.").replace("Emilia-Romagna", "Emilia-Rom.") : s; });
+      var bars = rows.append("path").attr("d", function (d) {
+        var x0 = x(0), x1 = x(d.v);
+        return d.v < 0 ? "M" + x1 + "," + 4 + "H" + x0 + "V" + (rowH - 4) + "H" + x1 + "Z" : "M" + x0 + "," + 4 + "H" + x1 + "V" + (rowH - 4) + "H" + x0 + "Z";
+      }).style("fill", function (d) { return d.tot ? "var(--ink)" : (d.v < 0 ? "var(--blue)" : "var(--red)"); });
+      R.enter(bars, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); });
+      rows.append("text").attr("class", "val-label").attr("y", rowH / 2 + 1).attr("dy", ".32em")
+        .attr("x", function (d) { return d.v < 0 ? x(0) + 6 : x(d.v) + 6; })
+        .each(function (d) {
+          var t = d3.select(this); t.append("tspan").text(sgn(d.v, 1));
+          if (!narrow) t.append("tspan").style("font-weight", 400).style("fill", "var(--ink-2)").text("  " + fmt(d.m0, 0) + " → " + fmt(d.m1, 0));
+        });
+      g.append("line").attr("class", "baseline").attr("x1", x(0)).attr("x2", x(0)).attr("y1", -4).attr("y2", rowH * UE.length);
+      var an = g.append("g").attr("class", "anno");
+      an.append("line").attr("class", "dash").attr("x1", x(-50)).attr("x2", x(-50)).attr("y1", -6).attr("y2", rowH * UE.length);
+      an.append("text").attr("x", x(-50)).attr("y", -12).attr("text-anchor", "start").style("font-weight", 600).text("Obiettivo −50%");
+      rows.append("rect").attr("class", "hit").attr("x", -m.left).attr("width", W).attr("height", rowH)
+        .on("pointerenter", function (ev, d) {
+          var i = UE.indexOf(d);
+          tipU.show(R.tipHTML({ title: d.r, value: sgn(d.v, 1), unit: "morti, 2025 su 2019",
+            rows: [["Morti 2019", fmt(d.m0, 0)], ["Morti 2025", fmt(d.m1, 0)], ["Soglia 2030", fmt(d.soglia, 0)], ["Per l’obiettivo", d.m1 <= d.soglia ? "già raggiunto" : "−" + fmt(d.m1 - d.soglia, 0) + " morti in meno nel 2030"]] }),
+            m.left + Math.min(x(d.v < 0 ? 0 : d.v), iw) + 8, m.top + i * rowH);
+        })
+        .on("pointerleave", function () { tipU.hide(); });
+    });
+
+    // ================= 7. Distanza dall'obiettivo: ritmo tenuto e ritmo necessario =================
+    var GP = D.ue.map(function (r) { return { r: r.r, m0: r.m0, m1: r.m1, soglia: r.soglia }; });
+    GP.push({ r: "Italia", m0: itM0, m1: itM1, soglia: Math.floor(itM0 / 2), tot: true });
+    GP.forEach(function (d) {
+      d.pace = (Math.pow(d.m1 / d.m0, 1 / 6) - 1) * 100;
+      d.need = (Math.pow(d.soglia / d.m1, 1 / 5) - 1) * 100;
+      d.gap = d.pace - d.need; d.cut = d.m1 - d.soglia;
+    });
+    var IT = GP.pop(); GP.sort(function (a, b) { return nsKey(a) - nsKey(b); }); GP.unshift(IT);
+    var gMax = GP.slice(1).sort(function (a, b) { return b.need - a.need; })[0], gMin = GP.slice(1).sort(function (a, b) { return a.need - b.need; })[0];
+    HEADS.gap = ("Servirebbe una variazione di circa " + sgn(IT.need, 0) + " l’anno, contro " + sgn(IT.pace, 1) + " tenuto dal 2019: " + GP.filter(function (d) { return !d.tot && d.pace > d.need; }).length + " regioni su " + (GP.length - 1) + " sono sotto il ritmo necessario");
+    var keyG = d3.select("#gap-key");
+    keyG.html('<span><i class="sw" style="background:var(--blue);border-radius:50%"></i>Ritmo tenuto (2019→2025)</span><span><i class="sw" style="background:var(--red);border-radius:50%"></i>Ritmo necessario (2025→2030)</span>');
+    var hostG = document.getElementById("view-gap"), tipG = R.tooltip(hostG);
+    R.dismissOutside(hostG, function () { tipG.hide(); });
+    R.responsive(hostG, function (W, phase) {
+      var narrow = R.isNarrow(W), rowH = 24;
+      var m = { top: 26, right: narrow ? 52 : 120, bottom: 4, left: narrow ? 96 : 128 };
+      var H = m.top + rowH * GP.length + m.bottom, iw = W - m.left - m.right;
+      var root = d3.select("#gap-svg"); root.selectAll("*").remove();
+      var svg = root.append("svg").attr("width", W).attr("height", H).attr("role", "img")
+        .attr("aria-label", "Ritmo di calo annuo dei morti tenuto e necessario per regione: " + GP.map(function (r) { return r.r + " " + sgn(r.pace, 1) + " contro " + sgn(r.need, 1); }).join(", "));
+      svg.append("title").text("Distanza dall’obiettivo Ue per regione: ritmo tenuto e ritmo necessario");
+      var lo = Math.min(-18, d3.min(GP, function (r) { return Math.min(r.pace, r.need); }) - 1), hi = Math.max(2, d3.max(GP, function (r) { return r.pace; }) + 1);
+      var x = d3.scaleLinear().domain([lo, hi]).range([0, iw]);
+      var g = svg.append("g").attr("transform", "translate(" + m.left + "," + m.top + ")");
+      var gg = g.append("g").attr("class", "grid");
+      x.ticks(5).forEach(function (tk) {
+        gg.append("line").attr("x1", x(tk)).attr("x2", x(tk)).attr("y1", 0).attr("y2", rowH * GP.length);
+        g.append("text").attr("x", x(tk)).attr("y", -8).attr("text-anchor", "middle").style("font-size", "12px").style("fill", "var(--ink-2)").text((tk < 0 ? "−" : (tk > 0 ? "+" : "")) + Math.abs(tk) + "%");
+      });
+      g.append("line").attr("class", "baseline").attr("x1", x(0)).attr("x2", x(0)).attr("y1", -2).attr("y2", rowH * GP.length);
+      var rows = g.selectAll("g.row").data(GP).enter().append("g").attr("class", "row mark").attr("transform", function (d, i) { return "translate(0," + i * rowH + ")"; });
+      rows.append("text").attr("class", "series-label").style("font-weight", function (d) { return d.tot ? 700 : 500; }).attr("x", -8).attr("y", rowH / 2 + 1).attr("dy", ".32em").attr("text-anchor", "end")
+        .text(function (d) { return narrow && d.r.length > 13 ? d.r.replace("Friuli-Venezia Giulia", "Friuli-V. G.").replace("Emilia-Romagna", "Emilia-Rom.") : d.r; });
+      var segs = rows.append("line").attr("x1", function (d) { return x(d.pace); }).attr("x2", function (d) { return x(d.need); }).attr("y1", rowH / 2).attr("y2", rowH / 2)
+        .style("stroke", "var(--grey-3)").style("stroke-width", 3);
+      var d1 = rows.append("circle").attr("cx", function (d) { return x(d.pace); }).attr("cy", rowH / 2).attr("r", 5.5).style("fill", "var(--blue)");
+      var d2 = rows.append("circle").attr("cx", function (d) { return x(d.need); }).attr("cy", rowH / 2).attr("r", 5.5).style("fill", "var(--red)");
+      R.enter(segs, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); });
+      R.enter(d1, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); });
+      R.enter(d2, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); });
+      rows.append("text").attr("class", "val-label").attr("x", iw + 10).attr("y", rowH / 2 + 1).attr("dy", ".32em")
+        .text(function (d) { return d.cut > 0 ? "−" + fmt(d.cut, 0) + (narrow ? "" : " morti") : "ok"; });
+      rows.append("rect").attr("class", "hit").attr("x", -m.left).attr("width", W).attr("height", rowH)
+        .on("pointerenter", function (ev, d) {
+          var i = GP.indexOf(d);
+          tipG.show(R.tipHTML({ title: d.r, value: sgn(d.need, 1), unit: "variazione annua necessaria",
+            rows: [["Ritmo tenuto 2019→2025", d.pace <= 0 ? "calo di " + fmt(-d.pace, 1) + "% l’anno" : "aumento di " + fmt(d.pace, 1) + "% l’anno"], ["Morti 2019", fmt(d.m0, 0)], ["Morti 2025", fmt(d.m1, 0)], ["Soglia 2030", fmt(d.soglia, 0)], ["Morti in meno necessari", fmt(Math.max(d.cut, 0), 0)]] }),
+            m.left + Math.min(x(Math.max(d.pace, d.need)), iw) + 8, m.top + i * rowH);
+        })
+        .on("pointerleave", function () { tipG.hide(); });
+    });
+
+
+    var VIEWS = [{ id: "ue", chip: "Variazione dei morti", sub: "Variazione % dei morti nel 2025 rispetto al 2019, per regione. L’obiettivo europeo è −50% entro il 2030. Regioni ordinate da nord a sud", note: "Dati ufficiali Istat sui morti entro 30 giorni dall’incidente, la stessa definizione dell’Ue: confronto del 2025 con il 2019, anno di riferimento dell’obiettivo. Con pochi morti, come in Valle d’Aosta (da 4 a 9) o in Molise (da 28 a 15), bastano pochi casi per cambiare molto la variazione. L’obiettivo Ue riguarda anche i feriti gravi, che qui non sono disponibili: il confronto è solo sui morti." }, { id: "gap", chip: "Ritmo necessario", sub: "Variazione annua dei morti: ritmo tenuto tra 2019 e 2025 (blu) e ritmo necessario per dimezzarli entro il 2030 (rosso), per regione, da nord a sud", note: "Ritmo tenuto: variazione media annua dei morti tra il 2019 e il 2025, sei anni. Ritmo necessario: variazione annua che serve dal 2025 per scendere nel 2030 a metà dei morti del 2019, cinque anni. I valori negativi indicano un calo: più il punto è a sinistra, più rapida è la riduzione. Se il punto blu è a destra dello zero, i morti sono aumentati; se è a sinistra del rosso (solo il Molise), il ritmo tenuto è già sufficiente. A destra, i morti in meno che servirebbero rispetto al 2025. Dati ufficiali Istat sui morti entro 30 giorni; solo morti, senza i feriti gravi considerati dall’obiettivo Ue. Con pochi morti i valori oscillano molto da un anno all’altro." }];
+    var vcur = VIEWS[0];
+    d3.select("#ue-note").html(VIEWS[0].note); d3.select("#gap-note").html(VIEWS[1].note);
+    var chipsV = d3.select("#reg-chips");
+    function showView() {
+      chipsV.selectAll("button").attr("aria-pressed", function (v) { return v === vcur ? "true" : "false"; });
+      d3.select("#view-ue").attr("hidden", vcur.id === "ue" ? null : "");
+      d3.select("#view-gap").attr("hidden", vcur.id === "gap" ? null : "");
+      d3.select("#reg-head").text(HEADS[vcur.id]); d3.select("#reg-sub").text(vcur.sub);
+      setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 30);
+    }
+    chipsV.selectAll("button").data(VIEWS).enter().append("button").attr("class", "chip").attr("type", "button").text(function (v) { return v.chip; })
+      .on("click", function (ev, v) { vcur = v; showView(); });
+    showView();
+  }).catch(function (e) { console.error(e); R.fail(document.querySelector(".radar"), e); });
+})();
+</script>
+</body>
+</html>
