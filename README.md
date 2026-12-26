@@ -10,6 +10,7 @@ Pagine su GitHub Pages: https://cosimofire.github.io/incidenti-stradali-radar/
 - `04-regioni/` – Le regioni italiane e l’obiettivo europeo: Variazione dei morti 2019-2025 e ritmo necessario, regione per regione.
 - `05-leggi/` – Le leggi sulla sicurezza stradale in Italia: Timeline delle principali norme nazionali, filtrabile per tema.
 - `06-province-2019-2025/` – Province: i morti sulle strade nel 2025 e nel 2019: Mappa delle province con i morti del 2025 rispetto al 2019.
+- `07-cause-incidenti/` – Di che cosa si muore per incidente: Bolle dei morti accidentali in Italia nel 2023 per causa (non solo strada).
 
 ## Struttura
 - `assets/` – `radar.css`, `radar.js`, `dati.js` (carica i CSV e ricostruisce i dati per i grafici), `embed.min.js` (altezza e tema dell'iframe), `logo/`
@@ -24,3 +25,4 @@ Pagine su GitHub Pages: https://cosimofire.github.io/incidenti-stradali-radar/
 - `europa-morti-per-milione.csv`: Eurostat, indicatore `sdg_11_40` (morti ogni 100.000 abitanti, moltiplicato per 10 per ottenere il valore per milione); anni 2019 e 2024.
 - `leggi-sicurezza-stradale.csv`: timeline normativa, con riferimento di legge.
 - `province-2019-2025.csv`: morti per provincia nel 2019, 2024 e 2025.
+- `incidenti-oms-2023.csv`: Oms Europa (HFA-MDB), morti accidentali in Italia nel 2023 per causa, codici Icd-10 V01-X59; "Altri incidenti" è il totale meno le cinque cause distinte.

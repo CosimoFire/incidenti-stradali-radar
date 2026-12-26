@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Di che cosa si muore per incidente – Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title">Di che cosa si muore per incidente</h1>
+    <p class="r-sub">Morti accidentali in Italia nel 2023 per causa. La grandezza delle bolle è proporzionale ai morti</p>
+  </header>
+
+  <div class="r-big" id="big">
+    <span class="r-big__num" id="big-num">&nbsp;</span>
+    <span class="r-big__label" id="big-label"></span>
+  </div>
+
+  <figure class="r-chart" id="chart"></figure>
+  <p class="r-note">* Tra gli altri incidenti ci sono soffocamenti, colpi e schiacciamenti, folgorazioni, caldo e freddo estremi e casi di causa non precisata</p>
+
+  <footer class="r-foot">
+    <span>Fonte: Oms Europa, cause di morte 2023</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar, fmt = R.fmt, FUOCO = "Fumo, fuoco e fiamme";
+  function f0(v) { return fmt(v, 0); }
+  R.loadCSV("../data/incidenti-oms-2023.csv").then(function (csv) {
+    var tot = R.num(csv.find(function (r) { return r.Causa === "Totale"; })["Morti 2023"]);
+    var rows = csv.filter(function (r) { return r.Causa !== "Totale"; }).map(function (r) {
+      return { k: r.Causa, v: R.num(r["Morti 2023"]), note: r.Nota, c: r.Causa === FUOCO ? "var(--red)" : "var(--blue)" };
+    });
+    // voce residua: totale meno le cinque cause distinte
+    rows.sort(function (a, b) { return b.v - a.v; });
+    rows.push({ k: "Altri incidenti", altri: true, v: tot - d3.sum(rows, function (r) { return r.v; }), c: "var(--grey-4)",
+      note: "Soffocamenti, colpi, casi di causa non precisata" });
+    var A = rows[5]; // resta in fondo, staccata dalle cause distinte
+
+    var num = d3.select("#big-num");
+    d3.select("#big-label").text("morti per incidente nel 2023, circa " + f0(tot / 365) + " al giorno");
+    num.text(f0(R.reduced ? tot : 0));
+    if (!R.reduced) R.onFirstView(document.getElementById("big"), function () { R.countUp(num, tot, f0, "play"); });
+
+    var host = document.getElementById("chart"), tip = R.tooltip(host), off = function () {};
+    R.dismissOutside(host, function () { tip.hide(); off(); });
+    R.responsive(host, function (W, phase) {
+      var narrow = R.isNarrow(W), R0 = narrow ? W * 0.27 : (W - 174) / 5.05;
+      rows.forEach(function (d) { d.r = R0 * Math.sqrt(d.v / A.v); }); // area proporzionale ai morti
+      var C = rows[0], T = rows[1], rs = rows[2].r, yl, H, sep;
+      if (narrow) {
+        C.x = W * 0.28; T.x = W * 0.75; C.y = T.y = C.r; yl = 2 * C.r + 20;
+        rows.slice(2, 5).forEach(function (d, i) { d.x = W / 6 + i * W / 3; d.y = yl + 60 + rs; });
+        sep = yl + 60 + 2 * rs + 84;
+        A.x = A.r; A.y = sep + 20 + A.r; H = A.y + A.r + 4;
+      } else {
+        C.x = C.r; T.x = 2 * C.r + 8 + T.r; C.y = T.y = A.y = R0; yl = 2 * R0 + 20; H = yl + 40;
+        rows.slice(2, 5).forEach(function (d, i) { d.x = T.x + T.r + 16 + rs; d.y = R0 + (i - 1) * 78; });
+        A.x = W - A.r; sep = A.x - A.r - 16;
+      }
+
+      d3.select(host).select("svg").remove();
+      var svg = d3.select(host).insert("svg", ".r-tip").attr("width", W).attr("height", H).attr("role", "img")
+        .attr("aria-label", "Morti per incidente in Italia nel 2023: " + rows.map(function (d) { return d.k + " " + f0(d.v) + " (" + R.pct(d.v / tot) + ")"; }).join("; ") + ".");
+      svg.append("title").text("Di che cosa si muore per incidente");
+      var riga = svg.append("line").style("stroke", "var(--grey-5)");
+      if (narrow) riga.attr("x1", 0).attr("x2", W).attr("y1", sep).attr("y2", sep); else riga.attr("x1", sep).attr("x2", sep).attr("y1", 0).attr("y2", H);
+      var g = svg.selectAll("g.b").data(rows).join("g").attr("class", "b mark").attr("transform", function (d) { return "translate(" + d.x + "," + d.y + ")"; });
+      var dot = g.append("circle").style("fill", function (d) { return d.c; });
+      R.enter(dot, phase, function (q) { q.attr("r", 0); }, function (q) { q.attr("r", function (d) { return d.r; }); });
+      var lab = g.append("g").each(function (d, i) {
+        var s = d3.select(this), side = d.altri ? narrow : i > 1 && !narrow, x = side ? (d.altri ? d.r : rs) + 12 : 0, an = side ? "start" : "middle";
+        var y = side ? -14 : i < 2 || d.altri ? yl - d.y : rs + 18;
+        var n = s.append("text").attr("class", "series-label").attr("text-anchor", an).attr("x", x).attr("y", y);
+        if (d.k === FUOCO) { n.append("tspan").attr("x", x).text("Fumo, fuoco"); n.append("tspan").attr("x", x).attr("dy", 16).text("e fiamme"); y += 16; } else n.text(d.k + (d.altri ? "*" : ""));
+        s.append("text").attr("class", "val-label").style("font-size", "13px").attr("text-anchor", an).attr("x", x).attr("y", y + 18).text(f0(d.v));
+        s.append("text").attr("class", "series-label--sub").attr("text-anchor", an).attr("x", x).attr("y", y + 35).text(R.pct(d.v / tot));
+      });
+      R.enter(lab, phase, function (q) { q.style("opacity", 0); }, function (q) { q.style("opacity", 1); }, R.DUR * 0.6);
+      off = function () { g.classed("is-dimmed", false); };
+      g.each(function (d, i) {
+        var h = d3.select(this).append("rect").attr("class", "hit");
+        if (d.altri && narrow) h.attr("x", -d.r).attr("width", W).attr("y", -d.r).attr("height", 2 * d.r);
+        else if (i < 2 || d.altri) h.attr("x", -d.r).attr("width", 2 * d.r).attr("y", -d.y).attr("height", yl + 40);
+        else if (narrow) h.attr("x", -W / 6).attr("width", W / 3).attr("y", -rs - 6).attr("height", 2 * rs + 74);
+        else h.attr("x", -rs).attr("width", sep - d.x + rs - 4).attr("y", -39).attr("height", 78);
+      });
+      g.select(".hit").on("pointermove pointerdown", function (ev, d) {
+        g.classed("is-dimmed", function (r) { return r !== d; });
+        tip.show(R.tipHTML({ title: d.k, value: f0(d.v), unit: "morti", rows: [["Quota sul totale", R.pct(d.v / tot)]], note: d.note }), d.x, d.y);
+      }).on("pointerleave", function (ev) { if (ev.pointerType === "mouse") { tip.hide(); off(); } });
+    });
+  }).catch(function (e) { R.fail("#chart", e); });
+})();
+</script>
+</body>
+</html>
