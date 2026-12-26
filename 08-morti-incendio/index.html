@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morti da incendio, Italia ed Europa – Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+<style>
+  .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 6px; }
+  .pick label { font-size: 13px; font-weight: 600; }
+  .pick select, .pick button { font: 500 14px/1.2 var(--sans); color: var(--ink); background: var(--tip-bg); border: 1px solid var(--grey-4); border-radius: 2px; min-height: 40px; padding: 0 12px; cursor: pointer; }
+  .pick select { font-size: 16px; max-width: 220px; }
+  .pick button:hover, .pick select:hover { border-color: var(--ink); }
+  .pick :focus-visible, #plot:focus-visible { outline: 2px solid var(--blue-2); outline-offset: 2px; }
+  .pick :disabled { opacity: .5; cursor: default; }
+  .pick .on { display: inline-flex; align-items: center; gap: 7px; }
+  .pick .on b { font-weight: 400; font-size: 17px; color: var(--ink-2); }
+  .msg { font-size: 12px; color: var(--ink-2); min-height: 17px; margin: 0; }
+</style>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title">Morti da incendio</h1>
+    <p class="r-sub">Morti accidentali per fumo, fuoco e fiamme ogni 100 mila abitanti, tasso standardizzato per età, 1980-2023. Il confronto dopo il rogo di Maracalagonis, nel Cagliaritano</p>
+  </header>
+
+  <div class="r-big" id="big">
+    <span class="r-big__num" id="big-num">&nbsp;</span>
+    <span class="r-big__label" id="big-label"></span>
+  </div>
+
+  <figure class="r-chart" id="chart">
+    <p class="r-chart__head" id="head"></p>
+    <div class="pick" id="pick">
+      <label for="sel">Confronta con</label>
+      <select id="sel"><option value="">Scegli un Paese</option></select>
+      <span id="chips" style="display:contents"></span>
+    </div>
+    <p class="msg" id="msg" aria-live="polite"></p>
+    <div id="plot" tabindex="0" aria-label="Grafico, frecce sinistra e destra per leggere gli anni"></div>
+  </figure>
+
+  <footer class="r-foot">
+    <span>Fonte: Oms Europa, European mortality database (Icd-10 X00-X09), aggiornamento 23 ottobre 2026</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar, fmt = R.fmt, IT = "Italia", UE = "Unione europea", PROVV = 2021;
+  var COL = ["var(--grey-1)", "var(--blue-4)", "var(--grey-3)"];
+  var EVENTI = {
+    "Austria": { 2000: "Austria: anno del rogo nella funicolare di Kaprun" },
+    "Svezia": { 1998: "Svezia: anno del rogo nella discoteca di Göteborg" },
+    "Portogallo": { 2017: "Portogallo: anno dei grandi incendi boschivi" },
+    "Grecia": { 2007: "Grecia: anno dei grandi incendi boschivi", 2018: "Grecia: anno dell’incendio di Mati" }
+  };
+  var slots = [null, null, null], data, host = document.getElementById("chart");
+  var plot = d3.select("#plot"), sel = document.getElementById("sel"), msg = d3.select("#msg");
+  var tip = R.tooltip(host), clear = function () {}, activate = function () {}, cur = null, lastW = 0;
+
+  function series() {
+    var s = [{ n: UE, lab: "Ue", c: "var(--blue)", w: 2.5 }];
+    slots.forEach(function (n, i) { if (n) s.push({ n: n, lab: n, c: COL[i], w: 2 }); });
+    s.push({ n: IT, lab: IT, c: "var(--red)", w: 3 });
+    return s;
+  }
+  function controls() {
+    d3.select("#chips").selectAll("*").remove();
+    var full = slots.every(Boolean), any = slots.some(Boolean);
+    slots.forEach(function (n, i) {
+      if (!n) return;
+      var b = d3.select("#chips").append("button").attr("type", "button").attr("class", "on").attr("aria-label", "Togli " + n)
+        .on("click", function () { slots[i] = null; msg.text(""); update(); sel.focus(); });
+      b.append("i").attr("class", "sw").style("background", COL[i]);
+      b.append("span").text(n);
+      b.append("b").attr("aria-hidden", "true").text("×");
+    });
+    if (!any) ["Francia", "Germania", "Spagna"].forEach(function (n) {
+      d3.select("#chips").append("button").attr("type", "button").text(n).on("click", function () { add(n); });
+    });
+    d3.select(sel).selectAll("option").property("disabled", function () { return this.value && slots.indexOf(this.value) >= 0; });
+    sel.disabled = full;
+    if (full) msg.text("Massimo tre Paesi: togline uno per aggiungerne un altro.");
+  }
+  function add(n) {
+    var i = slots.indexOf(null);
+    if (!n || i < 0 || slots.indexOf(n) >= 0) return;
+    slots[i] = n; msg.text(""); update();
+  }
+  function update() { controls(); tip.hide(); cur = null; if (lastW) draw(lastW, "static"); R.scheduleHeight(); }
+
+  function draw(W, phase) {
+    lastW = W;
+    var S = series(), narrow = R.isNarrow(W);
+    var m = { top: 12, right: narrow ? 104 : 130, bottom: 28, left: 32 }, H = narrow ? 340 : 400;
+    var w = W - m.left - m.right, h = H - m.top - m.bottom;
+    var x = d3.scaleLinear().domain([1980, 2023]).range([0, w]);
+    S.forEach(function (s) { s.p = data.filter(function (d) { return d[s.n] != null; }).map(function (d) { return { y: d.y, v: d[s.n] }; }); s.last = s.p[s.p.length - 1]; });
+    var y = d3.scaleLinear().domain([0, d3.max(S, function (s) { return d3.max(s.p, function (p) { return p.v; }); }) * 1.04]).nice(6).range([h, 0]);
+    var ticks = y.ticks(6), dec = ticks.some(function (t) { return t % 1; }) ? 1 : 0;
+
+    plot.selectAll("*").remove();
+    var svg = plot.append("svg").attr("width", W).attr("height", H).attr("role", "img").attr("aria-label",
+      "Grafico a linee, morti ogni 100 mila abitanti. " + S.slice().reverse().map(function (s) { return s.n + ": " + fmt(s.p[0].v, 2) + " nel " + s.p[0].y + ", " + fmt(s.last.v, 2) + " nel " + s.last.y; }).join("; ") + ".");
+    var g = svg.append("g").attr("transform", "translate(" + m.left + "," + m.top + ")");
+    g.append("g").attr("class", "grid").selectAll("line").data(ticks).join("line").attr("x1", 0).attr("x2", w).attr("y1", y).attr("y2", y).attr("class", function (d) { return d === 0 ? "baseline" : null; });
+    g.append("g").selectAll("text").data(ticks).join("text").attr("class", "tick-label").attr("x", -8).attr("y", y).attr("dy", "0.35em").attr("text-anchor", "end").text(function (d) { return fmt(d, dec); });
+    g.append("g").selectAll("text").data(narrow ? [1980, 1990, 2000, 2010, 2023] : [1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2023]).join("text").attr("class", "tick-label").attr("x", x).attr("y", h + 19).attr("text-anchor", "middle").text(function (d) { return narrow ? "’" + String(d).slice(2) : d; });
+
+    var ln = d3.line().curve(d3.curveMonotoneX).x(function (p) { return x(p.y); }).y(function (p) { return y(p.v); });
+    var defs = svg.append("defs");
+    defs.append("clipPath").attr("id", "reveal").append("rect").attr("y", -10).attr("x", -6).attr("height", h + 20).attr("width", w + 14);
+    var gl = g.append("g").attr("clip-path", "url(#reveal)");
+    S.forEach(function (s) {
+      var gg = gl.append("g").attr("class", "mark");
+      gg.append("path").attr("d", ln(s.p)).style("fill", "none").style("stroke", s.c).attr("stroke-width", s.w).attr("stroke-linejoin", "round").attr("stroke-linecap", "round");
+      gg.append("circle").attr("cx", x(s.last.y)).attr("cy", y(s.last.v)).attr("r", 4).style("fill", s.c).style("stroke", "var(--bg)").attr("stroke-width", 1.5);
+    });
+    R.enter(svg.select("#reveal rect"), phase, function (q) { q.attr("width", 0); }, function (q) { q.attr("width", w + 14); });
+
+    var L = S.map(function (s) { return { s: s, y0: y(s.last.v), y: y(s.last.v) }; }).sort(function (a, b) { return a.y0 - b.y0; });
+    for (var k = 0; k < 150; k++) {
+      for (var j = 1; j < L.length; j++) { var dd = 16 - (L[j].y - L[j - 1].y); if (dd > 0) { L[j].y += dd / 2; L[j - 1].y -= dd / 2; } }
+      var over = L[L.length - 1].y - (h - 2); if (over > 0) L.forEach(function (l) { l.y -= over; });
+    }
+    var lab = g.append("g");
+    L.forEach(function (l) {
+      if (l.s.last.y === 2023) lab.append("line").attr("x1", w + 5).attr("x2", w + 11).attr("y1", l.y0).attr("y2", l.y).style("stroke", l.s.c);
+      lab.append("circle").attr("cx", w + 16).attr("cy", l.y).attr("r", 3.5).style("fill", l.s.c);
+      var t = lab.append("text").attr("class", "series-label").attr("x", w + 23).attr("y", l.y).attr("dy", "0.35em").style("font-size", narrow ? "11.5px" : "13px").style("font-weight", l.s.n === IT || l.s.n === UE ? 700 : 500);
+      t.text(l.s.lab + " " + fmt(l.s.last.v, 2));
+      if (l.s.last.y < 2023) t.append("tspan").style("font-weight", 400).style("fill", "var(--ink-2)").text(" ’" + String(l.s.last.y).slice(2));
+    });
+
+    var cross = g.append("line").attr("class", "crosshair").attr("y1", 0).attr("y2", h).style("opacity", 0), dots = g.append("g");
+    activate = function (yr) {
+      cur = Math.max(1980, Math.min(2023, yr));
+      var d = data[cur - 1980], rows = S.filter(function (s) { return d[s.n] != null; }).sort(function (a, b) { return d[b.n] - d[a.n]; });
+      cross.attr("x1", x(cur)).attr("x2", x(cur)).style("opacity", 1);
+      dots.selectAll("circle").data(rows).join("circle").attr("cx", x(cur)).attr("cy", function (s) { return y(d[s.n]); }).attr("r", 4).style("fill", function (s) { return s.c; }).style("stroke", "var(--bg)").attr("stroke-width", 1.5);
+      var notes = [], miss = S.filter(function (s) { return d[s.n] == null; }).map(function (s) { return s.n; });
+      if (cur >= PROVV) notes.push("Media Ue provvisoria");
+      if (miss.length) notes.push("Dato mancante: " + miss.join(", "));
+      S.forEach(function (s) { if (EVENTI[s.n] && EVENTI[s.n][cur]) notes.push(EVENTI[s.n][cur]); });
+      tip.show(R.tipHTML({ title: String(cur), rows: rows.map(function (s) { return ['<i class="sw" style="background:' + s.c + '"></i> ' + s.n, fmt(d[s.n], 2)]; }), note: notes.join(". ") }),
+        x(cur) + m.left, plot.node().offsetTop + m.top + (rows.length ? y(d[rows[0].n]) : h / 2));
+    };
+    clear = function () { cross.style("opacity", 0); dots.selectAll("*").remove(); tip.hide(); cur = null; };
+    g.append("rect").attr("class", "hit").attr("width", w + 8).attr("height", h)
+      .on("pointermove pointerdown", function (ev) { activate(Math.round(x.invert(d3.pointer(ev, g.node())[0]))); })
+      .on("pointerleave", function (ev) { if (ev.pointerType === "mouse") clear(); });
+  }
+
+  Promise.all([R.loadCSV("../data/incendi-tassi.csv"), R.loadCSV("../data/incendi-morti-italia.csv")]).then(function (res) {
+    var rows = res[0], morti = res[1].map(function (d) { return { y: +d.Anno, v: R.num(d["Morti in Italia"]) }; });
+    var ult = morti[morti.length - 1], med = d3.mean(morti, function (d) { return d.v; }), f0 = function (v) { return fmt(v, 0); }, num = d3.select("#big-num");
+    d3.select("#big-label").text("morti accidentali per fumo, fuoco e fiamme in Italia nel " + ult.y + ", in casa e altrove. La media " + morti[0].y + "-" + ult.y + " è di " + f0(med) + " l’anno");
+    num.text(f0(R.reduced ? ult.v : 0));
+    if (!R.reduced) R.onFirstView(document.getElementById("big"), function () { R.countUp(num, ult.v, f0, "play"); });
+    data = rows.map(function (r) { var o = { y: +r.Anno }; Object.keys(r).forEach(function (k) { if (k !== "Anno") o[k] = R.num(r[k]); }); return o; });
+    var names = Object.keys(rows[0]).filter(function (k) { return k !== "Anno" && k !== IT && k !== UE; }).sort(function (a, b) { return a.localeCompare(b, "it"); });
+    d3.select(sel).selectAll("option.p").data(names).enter().append("option").attr("class", "p").attr("value", String).text(String);
+    function mean(n, a, b) { return d3.mean(data.filter(function (d) { return d.y >= a && d.y <= b; }), function (d) { return d[n]; }); }
+    function calo(n) { return fmt((1 - mean(n, 2018, 2020) / mean(n, 1980, 1982)) * 100, 0) + "%"; }
+    d3.select("#head").text("Tra il 1980-82 e il 2018-20 il tasso è sceso del " + calo(IT) + " in Italia e del " + calo(UE) + " nell’Ue");
+    sel.addEventListener("change", function () { var v = sel.value; sel.value = ""; add(v); });
+    document.getElementById("plot").addEventListener("keydown", function (e) {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); activate(cur == null ? 2023 : cur + (e.key === "ArrowLeft" ? -1 : 1)); }
+      if (e.key === "Escape") clear();
+    });
+    R.dismissOutside(host, function () { clear(); });
+    controls();
+    R.responsive(host, draw);
+  }).catch(function (e) { R.fail("#chart", e); });
+})();
+</script>
+</body>
+</html>

@@ -11,6 +11,7 @@ Pagine su GitHub Pages: https://cosimofire.github.io/incidenti-stradali-radar/
 - `05-leggi/` – Le leggi sulla sicurezza stradale in Italia: Timeline delle principali norme nazionali, filtrabile per tema.
 - `06-province-2019-2025/` – Province: i morti sulle strade nel 2025 e nel 2019: Mappa delle province con i morti del 2025 rispetto al 2019.
 - `07-cause-incidenti/` – Di che cosa si muore per incidente: Bolle dei morti accidentali in Italia nel 2023 per causa (non solo strada).
+- `08-morti-incendio/` – Morti da incendio, Italia ed Europa: Linee del tasso 1980-2023, Italia e Ue, con scelta dei Paesi.
 
 ## Struttura
 - `assets/` – `radar.css`, `radar.js`, `dati.js` (carica i CSV e ricostruisce i dati per i grafici), `embed.min.js` (altezza e tema dell'iframe), `logo/`
@@ -26,3 +27,4 @@ Pagine su GitHub Pages: https://cosimofire.github.io/incidenti-stradali-radar/
 - `leggi-sicurezza-stradale.csv`: timeline normativa, con riferimento di legge.
 - `province-2019-2025.csv`: morti per provincia nel 2019, 2024 e 2025.
 - `incidenti-oms-2023.csv`: Oms Europa (HFA-MDB), morti accidentali in Italia nel 2023 per causa, codici Icd-10 V01-X59; "Altri incidenti" è il totale meno le cinque cause distinte.
+- `incendi-tassi.csv`: Oms Europa (HFA-MDB), morti accidentali per fumo, fuoco e fiamme (Icd-10 X00-X09) ogni 100.000 abitanti, tasso standardizzato per età, 1980-2023; vuoto se il dato manca. `incendi-morti-italia.csv`: morti in Italia, 2019-2023.
